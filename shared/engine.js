@@ -145,6 +145,37 @@ function scorePile(p) {
   return { total, rows };
 }
 
+// A confirmation must price the recipient's pile (including any old
+// Guards or grey figures whose value changes). Use only public cards and
+// stop when a hidden draw could change the rest of the chain.
+export function previewCollection(view, recipient = view.current) {
+  const gift = recipient !== view.current;
+  const line = gift ? view.actionLine : view.line;
+  const p = view.players[recipient];
+  const pile = p.pile.map(c => c.uid);
+  const faceups = p.faceups.map(c => c.uid);
+  const cards = [];
+  let total = p.score;
+  let hiddenDraw = false;
+  let remaining = gift ? 1 : view.skipCollect ? 0 : 1 + view.extraCollects;
+  for (const card of line) {
+    if (remaining-- <= 0) break;
+    const effect = nobleDef(card.uid).effect;
+    const redirect = effect === 'clown';
+    if (!redirect) pile.push(card.uid);
+    const next = scorePile({ pile, faceups }).total;
+    cards.push({ ...card, redirect, gain: next - total });
+    total = next;
+    if (effect === 'collectNext') remaining++;
+    if (effect === 'endDay') break;
+    if (effect === 'collectDeckTop' && view.nobleDeck) {
+      hiddenDraw = true;
+      break;
+    }
+  }
+  return { cards, hiddenDraw, total, gain: total - p.score };
+}
+
 // ---------- collection & turn flow ----------
 
 // General / Captain of the Guard: when they ENTER the line, a reinforcement

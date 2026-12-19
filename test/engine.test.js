@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, viewFor, scorePlayer, nobleValue, endActionPhase, doCollect, playAction, checkPlay, resolveChoice, IllegalMove } from '../shared/engine.js';
+import { createGame, viewFor, scorePlayer, nobleValue, endActionPhase, doCollect, playAction, checkPlay, resolveChoice, IllegalMove, previewCollection } from '../shared/engine.js';
 import { botStep } from '../shared/ai.js';
 import { NOBLES, TOTAL_ACTIONS } from '../shared/cards.js';
 
@@ -534,4 +534,58 @@ test('bot turns make progress and conserve both decks across 2–5 seats', () =>
     }
   }
   assert.ok(observed.has('interrupt'), 'the sweep must exercise off-turn decisions');
+});
+
+test('public collection previews include extra cards, stop at day end and price the actual recipient', () => {
+  const s = two(5);
+  forceLine(s, ['spy', 'fast', 'guard', 'robespierre', 'king']);
+  setPile(s, 1, ['guard2', 'guard3']);
+  setFaceup(s, 1, 'finance-support');
+  s.current = 0;
+  const v = viewFor(s, 0);
+  const gift = previewCollection(v, 1);
+  assert.deepEqual(gift.cards.map(c => c.name), ['Peter Thiel', 'Private Security']);
+  assert.equal(gift.gain, 8, 'Thiel adds 2, third guard 5 and support 1');
+  assert.equal(gift.total, 14);
+  assert.equal(v.actionLine[1].gain, 1, 'a different pile values the same card differently');
+  s.line.push(s.line.shift());
+  s.phase = 'collect';
+  s.extraCollects = 2;
+  const preview = previewCollection(viewFor(s, 0));
+  assert.deepEqual(preview.cards.map(c => c.name), ['Peter Thiel', 'Private Security', 'Sam Altman']);
+  assert.equal(preview.gain, 6);
+  doCollect(s, 0);
+  assert.equal(scorePlayer(s, 0).total, preview.total);
+  assert.equal(s.day, 2);
+});
+
+test('preview does not reveal the top deck card. An indirect Thiel still triggers', () => {
+  const s = two(16);
+  forceLine(s, ['rival', 'duke', 'king']);
+  extract(s, 'n:fast');
+  s.nobleDeck.unshift('n:fast');
+  s.current = 0;
+  const preview = previewCollection(viewFor(s, 0));
+  assert.equal(preview.hiddenDraw, true);
+  assert.deepEqual(preview.cards.map(c => c.uid), ['n:rival']);
+  assert.ok(!JSON.stringify(preview).includes('Thiel'));
+  endActionPhase(s, 0);
+  doCollect(s, 0);
+  assert.deepEqual(s.players[0].pile, ['n:rival', 'n:fast', 'n:duke']);
+  assert.deepEqual(s.line, ['n:king']);
+});
+
+test('Mascot goes to a rival, and Lobbying Retreat previews no collection', () => {
+  const s = two(22);
+  forceLine(s, ['clown', 'hero']);
+  s.current = 0;
+  const preview = previewCollection(viewFor(s, 0));
+  assert.equal(preview.gain, 0);
+  assert.equal(preview.cards[0].redirect, true);
+  endActionPhase(s, 0);
+  doCollect(s, 0);
+  resolveChoice(s, 0, { player: 1 });
+  assert.equal(scorePlayer(s, 0).total, preview.total);
+  playAction(s, 1, giveAction(s, 1, 'lobbying'));
+  assert.deepEqual(previewCollection(viewFor(s, 1)).cards, []);
 });
