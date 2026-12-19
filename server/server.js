@@ -570,7 +570,8 @@ export function createServer({
       'Content-Type': contentType,
       'Content-Length': stat.size,
     };
-    if (['.html', '.css', '.js', '.webp'].includes(ext)) headers['Cache-Control'] = 'no-cache';
+    if (['.html', '.css', '.js'].includes(ext)) headers['Cache-Control'] = 'private, no-store';
+    else if (ext === '.webp') headers['Cache-Control'] = 'no-cache';
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();

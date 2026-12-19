@@ -43,6 +43,19 @@ test('same-origin portrait manifest and real WebPs are served with the correct t
   await seal.text();
 });
 
+test('browser entry and module graph are fresh even when legacy URLs are cached', async () => {
+  const assets = ['/', '/index.html', '/style.css', '/app.js', '/shared/cards.js', '/shared/ai.js',
+    '/shared/engine.js', '/shared/tutorial.js', '/shared/portraits.js'];
+  for (const path of assets) {
+    for (const query of ['', '?v=20261219a']) {
+      const r = await fetch(base + path + query, { method: 'HEAD' });
+      assert.equal(r.status, 200, path);
+      assert.equal(r.headers.get('cache-control'), 'private, no-store', path);
+      assert.match(r.headers.get('content-security-policy'), /script-src 'self';/);
+    }
+  }
+});
+
 test('health, static, room flow, bot-filled game', async () => {
   const h = await fetch(base + '/healthz');
   assert.equal(await h.text(), 'ok');

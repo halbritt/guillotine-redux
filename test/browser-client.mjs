@@ -51,6 +51,13 @@ try {
   for (const width of [1280, 390]) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width === 390, isMobile: width === 390 });
     const page = await context.newPage();
+    const modules = [];
+    page.on('request', request => {
+      if (['script', 'stylesheet'].includes(request.resourceType())) {
+        const { pathname, search } = new URL(request.url());
+        modules.push(pathname + search);
+      }
+    });
     page.setDefaultTimeout(6500);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -58,6 +65,12 @@ try {
     const click = async locator => width === 390 ? locator.tap() : locator.click();
     await page.goto(url);
     await page.locator('#showcase .portrait').first().waitFor();
+    const version = new URL(await page.locator('script[type=module]').getAttribute('src'), url).search;
+    assert.match(version, /^\?v=[a-z0-9-]+$/);
+    const expected = ['/app.js', '/style.css', '/shared/ai.js', '/shared/engine.js',
+      '/shared/cards.js', '/shared/tutorial.js'].map(path => path + version);
+    expected.push('/shared/portraits.js');
+    assert.deepEqual(modules.sort(), expected.sort(), 'all transitive imports must bypass legacy browser caches');
     await checkCards(page);
     assert.deepEqual(await page.evaluate(async () => {
       const all = Object.values((await import('/shared/portraits.js')).portraits);

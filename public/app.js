@@ -1,7 +1,7 @@
-import { createTutorial } from '/shared/tutorial.js';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js';
-import { botStep } from '/shared/ai.js';
-import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js';
+import { createTutorial } from '/shared/tutorial.js?v=20261219a';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261219a';
+import { botStep } from '/shared/ai.js?v=20261219a';
+import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261219a';
 
 import { portraits } from '/shared/portraits.js';
 
