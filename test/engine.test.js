@@ -389,3 +389,90 @@ test('bot can play or pass an interrupt and control always returns to the origin
     assert.equal(s.players[1].hand.includes(interrupt), !play);
   }
 });
+
+function setPile(s, idx, ids) {
+  const pile = ids.map(id => 'n:' + id);
+  for (const uid of pile) extract(s, uid);
+  s.players[idx].pile = pile;
+}
+
+function setFaceup(s, idx, id) {
+  giveAction(s, idx, id);
+  s.players[idx].faceups.push(s.players[idx].hand.pop());
+}
+
+test('views price pile faces, set changes, colour support and Numb Public from one score', () => {
+  const s = two(20);
+  forceLine(s, ['guard3', 'martyr2', 'countess']);
+  setPile(s, 0, ['guard', 'guard2', 'tragic', 'martyr', 'count']);
+  setFaceup(s, 0, 'finance-support');
+  const v = viewFor(s, 1);
+  assert.equal(v.players[0].score, 5);
+  assert.deepEqual(v.players[0].pile.map(c => c.pts), [2, 2, -2, -1, 2]);
+  assert.deepEqual(v.line.map(c => c.gain), [6, -2, 6]);
+  assert.match(v.players[0].breakdown[0].label, /Security.*2/);
+  assert.match(v.players[0].breakdown[2].label, /Whistleblower.*2 grey/);
+  setFaceup(s, 0, 'numb');
+  assert.equal(viewFor(s, 0).line[1].gain, 1);
+  endActionPhase(s, 0);
+  doCollect(s, 0);
+  const mine = viewFor(s, 0).players[0];
+  assert.deepEqual(mine.pile.map(c => c.pts), [3, 3, 1, 1, 2, 3]);
+  assert.equal(mine.score, 16);
+  assert.match(mine.breakdown[2].label, /Numb Public/);
+  assert.match(mine.breakdown[3].label, /Numb Public/);
+  assert.match(mine.pile[2].fx, /Numb Public/);
+  assert.equal(mine.breakdown.reduce((n, row) => n + row.value, 0), mine.score);
+  assert.deepEqual(v.players[0].pile.map(c => c.pts), [2, 2, -2, -1, 2], 'prior view is stable');
+});
+
+test('pair points and labels respond to a trade in both personal views', () => {
+  const s = two(4);
+  setPile(s, 0, ['count', 'duke']);
+  setPile(s, 1, ['countess']);
+  playAction(s, 0, giveAction(s, 0, 'accounting'), { player: 1, mine: 'n:duke', theirs: 'n:countess' });
+  for (const seat of [0, 1, null]) {
+    const v = viewFor(s, seat);
+    assert.deepEqual(v.players[0].pile.map(c => c.pts), [4, 4]);
+    assert.equal(v.players[0].score, 8);
+    for (const row of v.players[0].breakdown) assert.match(row.label, /pair.*\+2/i);
+    assert.equal(v.players[1].score, 3);
+  }
+});
+
+test('end-of-day snapshots retain totals and day deltas from actual turns', () => {
+  const s = two(28);
+  s.current = 0;
+  for (const id of ['duke', 'hero', 'king']) {
+    forceLine(s, [id]);
+    endActionPhase(s, s.current);
+    doCollect(s, s.current);
+  }
+  const v = viewFor(s, 0);
+  assert.equal(v.phase, 'gameover');
+  assert.deepEqual(v.dayResults, [
+    { day: 1, deltas: [3, 0], totals: [3, 0] },
+    { day: 2, deltas: [0, -3], totals: [3, -3] },
+    { day: 3, deltas: [5, 0], totals: [8, -3] },
+  ]);
+  assert.match(v.resultText, /Ada wins.*8/);
+  assert.match(v.log.join(' '), /Bo draws an Action/);
+});
+
+test('final ties describe the count tiebreak or explicitly name shared winners', () => {
+  for (const shared of [false, true]) {
+    const s = two(9);
+    forceLine(s, ['duke']);
+    setPile(s, 1, shared ? ['baron'] : ['sheriff', 'mayor', 'martyr']);
+    s.day = 3;
+    s.current = 0;
+    endActionPhase(s, 0);
+    doCollect(s, 0);
+    const v = viewFor(s, 1);
+    assert.deepEqual(v.winners, shared ? [0, 1] : [1]);
+    assert.match(v.resultText, /tie.*3/i);
+    if (shared) assert.match(v.resultText, /Ada.*Bo.*share/i);
+    else assert.match(v.resultText, /Bo wins.*tie.break/i);
+    assert.ok(v.log.includes(v.resultText));
+  }
+});

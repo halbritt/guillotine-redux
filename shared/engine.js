@@ -47,7 +47,7 @@ export function createGame({ players, seed = 1 }) {
     line: [], current: 0, phase: 'action',
     actionsLeft: 1, extraCollects: 0, skipCollect: false,
     endDayAfterTurn: false, dayEndingCollect: false,
-    pendingChoice: null, pendingResume: null, winners: null,
+    pendingChoice: null, pendingResume: null, winners: null, resultText: null, dayResults: [],
     players: players.map((p) => ({
       id: p.id, name: p.name, type: p.type || 'human',
       hand: [], pile: [], faceups: [], skipAction: false, lastCollected: null,
@@ -83,6 +83,7 @@ export function drawAction(state, player, announce = true) {
   }
   const uid = state.actionDeck.pop();
   player.hand.push(uid);
+  if (announce) log(state, `${player.name} draws an Action card.`);
   return uid;
 }
 
@@ -108,15 +109,23 @@ export function nobleValue(uid, pile) {
 }
 
 export function scorePlayer(state, idx) {
-  const p = state.players[idx];
+  return scorePile(state.players[idx]);
+}
+
+function scorePile(p) {
   const rows = [];
   let total = 0;
   const indifferent = hasFaceup(p, ['indifferent']);
   for (const uid of p.pile) {
     const d = nobleDef(uid);
-    let v = nobleValue(uid, p.pile);
-    if (indifferent && d.color === 'grey') v = 1; // Redux ruling A11
-    rows.push({ label: d.name, value: v });
+    const replaced = indifferent && d.color === 'grey';
+    const v = replaced ? 1 : nobleValue(uid, p.pile);
+    let label = d.name;
+    if (replaced) label += ' (Numb Public replaces grey value)';
+    else if (d.pts === 'guards') label += ` (${v} in the set, ${v} each)`;
+    else if (d.pts === 'tragic') label += ` (${-v} grey, −1 each)`;
+    else if (d.effect === 'pair' && v > d.pts) label += ' (Page and Brin pair, +2)';
+    rows.push({ label, value: v });
     total += v;
   }
   for (const uid of p.faceups) {
@@ -153,17 +162,17 @@ export function enteredLine(state, uid) {
 function collectInto(state, idx, uid) {
   const p = state.players[idx];
   const d = nobleDef(uid);
+  const previous = scorePile(p).total;
   p.pile.push(uid);
   p.lastCollected = uid;
-  log(state, `${p.name} deposes ${d.name} (${d.color === 'grey' ? 'the crowd boos' : displayPts(uid, p.pile) + ' pts'}).`);
+  const gain = scorePile(p).total - previous;
+  log(state, `${p.name} deposes ${d.name} (${gain > 0 ? '+' : ''}${gain} pts).`);
   if (d.color === 'purple' && hasFaceup(p, ['foreign'])) {
-    drawAction(state, p);
-    log(state, `${p.name} draws a card (Offshore Support).`);
+    if (drawAction(state, p, false)) log(state, `${p.name} draws a card (Offshore Support).`);
   }
   switch (d.effect) {
     case 'drawAction':
-      drawAction(state, p);
-      log(state, `${p.name} draws an extra Action card.`);
+      if (drawAction(state, p, false)) log(state, `${p.name} draws an extra Action card.`);
       break;
     case 'collectNext':
       if (state.line.length && !state.dayEndingCollect) {
@@ -194,11 +203,12 @@ function collectInto(state, idx, uid) {
   }
 }
 
-export function displayPts(uid, pile = [uid]) {
+export function displayPts(uid, pile) {
+  if (pile) return nobleValue(uid, pile);
   const d = nobleDef(uid);
   if (d.pts === 'guards') return '★';
   if (d.pts === 'tragic') return '−?';
-  return nobleValue(uid, pile);
+  return d.pts;
 }
 
 function doCollectFronts(state, idx) {
@@ -232,12 +242,16 @@ function finishTurn(state, idx) {
   }
   state.current = (idx + 1) % state.players.length;
   if (!state.line.length) {
+    const totals = state.players.map(p => scorePile(p).total);
+    const previous = state.dayResults.at(-1)?.totals;
+    const deltas = totals.map((total, i) => total - (previous?.[i] ?? 0));
+    state.dayResults.push({ day: state.day, totals, deltas });
     if (state.day >= 3 || !state.nobleDeck.length) return gameOver(state);
     state.day += 1;
     const n = Math.min(12, state.nobleDeck.length);
     state.line = state.nobleDeck.splice(0, n);
     for (const uid of [...state.line]) enteredLine(state, uid);
-    log(state, `Day ${state.day}. ${n} fresh figures join the line.`);
+    log(state, `Day ${state.day}. ${n} fresh figures join the line. ${state.players[state.current].name} begins.`);
   }
   state.phase = 'action';
   state.actionsLeft = 1;
@@ -258,11 +272,21 @@ function gameOver(state) {
   state.phase = 'gameover';
   const scores = state.players.map((p, i) => ({ i, name: p.name, ...scorePlayer(state, i) }));
   const best = Math.max(...scores.map((s) => s.total));
-  // Tie-break: most nobles (Avalon Hill G3180 ruling, direction-ux A2).
+  // A1: compare only the seats tied for the highest score.
   const tied = scores.filter((s) => s.total === best);
   const most = Math.max(...tied.map((s) => state.players[s.i].pile.length));
   state.winners = tied.filter((s) => state.players[s.i].pile.length === most).map((s) => s.i);
-  log(state, `Game over. ${state.winners.map((i) => state.players[i].name).join(' & ')} win(s) with ${best} points.`);
+  const names = state.winners.map(i => state.players[i].name).join(' & ');
+  if (tied.length === 1) {
+    state.resultText = `${names} wins with ${best} points.`;
+  } else {
+    const counts = tied.map(s => `${s.name} (${state.players[s.i].pile.length})`).join(', ');
+    const outcome = state.winners.length === 1
+      ? `${names} wins the tie-break with the most figures.`
+      : `${names} share the win with ${most} each.`;
+    state.resultText = `Tie at ${best} points. Figures collected — ${counts}. ${outcome}`;
+  }
+  log(state, state.resultText);
   bump(state);
 }
 
@@ -277,6 +301,7 @@ function assertTurn(state, idx, phase = null) {
 
 export function endActionPhase(state, idx) {
   assertTurn(state, idx, 'action');
+  if (state.actionsLeft) log(state, `${state.players[idx].name} skips the Action.`);
   state.phase = 'collect';
   bump(state);
 }
@@ -707,10 +732,10 @@ export function playAction(state, idx, cardUid, payload = {}) {
 
 // ---------- views ----------
 
-function cardView(uid, kind, pileForPts) {
+function cardView(uid, kind) {
   if (kind === 'noble') {
     const d = nobleDef(uid);
-    return { uid, kind, name: d.name, title: d.title, color: d.color, pts: displayPts(uid, pileForPts), fx: d.fx || '' };
+    return { uid, kind, name: d.name, title: d.title, color: d.color, pts: displayPts(uid), fx: d.fx || '' };
   }
   const d = actionDef(uid);
   return {
@@ -721,22 +746,36 @@ function cardView(uid, kind, pileForPts) {
 
 export function viewFor(state, meIdx = null) {
   const scores = state.players.map((p, i) => scorePlayer(state, i));
+  const active = state.players[state.current];
+  // One face's marginal value, including changes to other cards in the
+  // pile. Never simulate a draw or reveal the next hidden deck card.
+  const line = state.line.map(uid => {
+    const projected = scorePile({ ...active, pile: [...active.pile, uid] });
+    return { ...cardView(uid, 'noble'), gain: projected.total - scores[state.current].total };
+  });
+  const byUid = new Map(line.map(c => [c.uid, c]));
   const view = {
     version: state.version, day: state.day, phase: state.phase,
     current: state.current, you: meIdx, actionsLeft: state.actionsLeft, skipCollect: state.skipCollect,
     extraCollects: state.extraCollects,
     nobleDeck: state.nobleDeck.length, actionDeck: state.actionDeck.length,
     actionDiscard: state.actionDiscard.map((u) => cardView(u, 'action')),
-    line: state.line.map((u) => cardView(u, 'noble')),
-    actionLine: lineAfterSpy(state.line).map((u) => cardView(u, 'noble')),
-    winners: state.winners,
+    line,
+    actionLine: lineAfterSpy(state.line).map(uid => byUid.get(uid)),
+    winners: state.winners, resultText: state.resultText,
+    dayResults: structuredClone(state.dayResults),
     log: state.log.slice(-80),
     players: state.players.map((p, i) => ({
       name: p.name, type: p.type, isYou: i === meIdx,
       skipAction: p.skipAction,
       handCount: p.hand.length,
       hand: i === meIdx ? p.hand.map((u) => cardView(u, 'action')) : null,
-      pile: p.pile.map((u) => cardView(u, 'noble', p.pile)),
+      pile: p.pile.map((uid, j) => {
+        const card = cardView(uid, 'noble');
+        card.pts = scores[i].rows[j].value;
+        if (card.color === 'grey' && card.pts === 1) card.fx = 'Numb Public makes this grey figure worth +1.';
+        return card;
+      }),
       faceups: p.faceups.map((u) => cardView(u, 'action')),
       score: scores[i].total, breakdown: scores[i].rows,
     })),
