@@ -26,9 +26,8 @@ protocol. It integrates the chief’s portrait commit
 - Queue seals show the figure’s value to the active player. The Mascot
   retains its printed −2 and “Pass on” because it must go to a rival.
   “Now” includes changes to existing sets and support bonuses before
-  triggers. Pile
-  faces, score details, daily totals and final tie explanations use the
-  same scoring rules.
+  triggers. Pile faces, score details, daily totals and final tie
+  explanations use the same scoring rules.
 - The 50 card slots use 46 static local illustrations. The generic Security
   detail repeats. The grey roles and Chief of Staff remain generic.
   The real-name roster has had no legal review.
@@ -66,7 +65,7 @@ Both independent critics tested
 `1e58800ad2738ce8f97d22b46a9de003b99137c6`. The [rules review](critics-round2-rules.md)
 and [presentation review](critics-round2-presentation.md) each scored it
 8/10 with no blockers. Those scores apply only to that revision. The
-following changes need a fresh review.
+following changes went into the round 3 build.
 
 - Private IPO arrivals now show the same point values as the line, with
   no hidden arrivals in other players’ views. The 60 px pile portraits
@@ -106,6 +105,36 @@ rooms to check the actual replacement event, a guest returning after
 replacement, reload during Day 2 and a locked line on a rival’s turn.
 They supplied a single local HTTP 503 to the event stream and a local
 404 to the room endpoints to exercise outage and expiry handling.
+
+### Round 3 verification
+
+Frozen revision `d9b6e7b8625fbfd0c7355239aa47bbdaaf4b7fb1` passed
+`npm test` in the checkout and in a fresh Git archive. Both runs
+passed 48/48 with zero skips. The four browser scripts listed in the
+README also passed, including both complete games described above.
+
+Additional one-off checks used only the local engine and loopback API.
+
+- For each of two through five seats, a local client per seat played
+  deals 40, 64, 195 and 2508 through the final result. The driver sent
+  the same plays to an in-memory game. All 3,777 event frames matched
+  the receiving seat’s engine view across 1,007 moves. At day changes,
+  decisions and game end it checked 143 room snapshots and reopened
+  the corresponding streams. The 16 games included 10 played interrupts
+  and 13 passes.
+- For 40 Mascot transfers the recipient varied across every rival seat
+  with two to five players, with and without Numb Public and the
+  Whistleblower. The predicted changes, intermediate scores, final
+  piles and log agreed. A Whistleblower can make the transfer cost
+  three points. With Numb Public it instead earns one.
+- In the separate 160-game run, all 480 day totals and daily changes
+  matched the visible piles and previous totals.
+
+The [round 3 presentation review](critics-round3-presentation.md) scored
+9/10 with no blockers. The critic verified the 60 px names, pair scores
+and enlarged cards. Phone hints also mention desktop controls. Long
+rows require horizontal scrolling. Use right-click or I on desktop
+and long-press on touch to inspect.
 
 ## First development cycle
 
