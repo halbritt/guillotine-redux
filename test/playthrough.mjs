@@ -1,0 +1,113 @@
+// Complete local games using real user input and an ordinary seeded deal.
+// Only the initial clock is fixed. No move, response or asset is stubbed.
+import { once } from 'node:events';
+import assert from 'node:assert/strict';
+import { createServer } from '../server/server.js';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const server = createServer().listen(0, '127.0.0.1');
+await once(server, 'listening');
+const url = 'http://127.0.0.1:' + server.address().port;
+let browser;
+
+async function play(mixed) {
+  const width = mixed ? 390 : 1280;
+  const page = await browser.newPage({ viewport: { width, height: 844 }, isMobile: mixed, hasTouch: mixed });
+  page.setDefaultTimeout(9000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date(mixed ? 195 : 72));
+  const press = target => mixed ? target.tap() : target.click();
+  const click = selector => press(page.locator(selector).first());
+  await page.goto(url);
+  await page.locator('#nameInput').fill('Lin');
+  if (mixed) {
+    await page.locator('#localNames').fill('Jules');
+    await page.locator('#localBots').selectOption('1');
+    await click('#localSetup button');
+  } else {
+    await page.locator('#botCount').selectOption('1');
+    await click('#soloBtn');
+  }
+  const counts = { reveals: 0, replies: 0, days: 0, collections: 0 };
+  const next = [
+    '#revealSeat:visible', '#modal:visible', '#choice button:visible',
+    '.target-player:visible', '#choice:visible ~ .hand-wrap .targetable:visible',
+    '#controls .primary:visible',
+  ].join(', ');
+  for (let step = 0; step < 175; step++) {
+    await page.locator(next).first().waitFor();
+    const choice = await page.evaluate(() => {
+      const $ = s => document.querySelector(s);
+      if (!$('#handoff').hidden) return 'reveal';
+      if (!$('#modal').hidden) return $('#modalTitle').textContent;
+      if ($('#confirmMove')) return 'confirm';
+      if ($('#choice button')) return 'interrupt';
+      if ($('.target-player')) return 'mascot';
+      if (!$('#choice').hidden && $('#hand .targetable')) return 'discard';
+      if ($('#controls .primary')) return 'collect';
+      return 'wait';
+    });
+    if (choice === 'Final scores') break;
+    if (/Day [12] results/.test(choice)) {
+      counts.days++;
+      assert.match(await page.locator('#modalBody').innerText(), /total.*today/);
+      await click('#modalClose');
+    } else if (choice === 'reveal') {
+      assert.equal(await page.locator('#hand .card, #line .card, #players .card, #choice button, #log li, #modalBody *').count(), 0);
+      assert.equal(await page.locator('#srLive').textContent(), '');
+      counts.reveals++;
+      const who = await page.locator('#handoffTitle').innerText();
+      await click('#revealSeat');
+      const mine = await page.locator('.player-chip.you .p-name').textContent();
+      assert.ok(who.endsWith(mine));
+      // Wait out the 600 ms handoff guard before a committing input.
+      await page.waitForTimeout(620);
+    } else if (choice === 'interrupt') {
+      counts.replies++;
+      const reply = page.getByRole('button', { name: 'Play Algorithm Update' });
+      await press(reply);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#confirmMove').count(), 0);
+      await press(reply);
+    } else if (choice === 'mascot') {
+      await click('.target-player');
+    } else if (choice === 'discard') {
+      await click('#hand .targetable');
+    } else if (choice === 'confirm') {
+      assert.ok(await page.locator('#consequence').innerText());
+      await click('#confirmMove');
+    } else if (choice === 'collect') {
+      counts.collections++;
+      await click('#controls .primary');
+    }
+  }
+  await page.getByRole('dialog', { name: 'Final scores' }).waitFor();
+  assert.equal(counts.days, 2);
+  const results = await page.locator('.score-table tbody tr').evaluateAll(rows =>
+    rows.map(row => Array.from(row.cells).slice(1).map(c => Number(c.textContent))));
+  if (mixed) {
+    assert.ok(counts.reveals >= 20);
+    assert.equal(counts.replies, 1);
+    assert.deepEqual(results, [[10, 33], [10, 33], [13, 19]]);
+    assert.match(await page.locator('#modalBody').innerText(), /share the win/);
+    assert.equal(await page.locator('#hand .card').count(), 0);
+  } else assert.equal(results.length, 2);
+  await page.keyboard.press('Escape');
+  await click('#controls .primary');
+  await page.getByRole('dialog', { name: 'Final scores' }).waitFor();
+  await click('#againBtn');
+  await page.locator('#soloBtn').waitFor();
+  assert.equal(await page.locator('#hand .card').count(), 0);
+  assert.deepEqual(errors, []);
+  console.log(width, mixed ? 'mixed' : 'solo', counts, results);
+  await page.close();
+}
+try {
+  browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
+  await Promise.all([play(true), play(false)]);
+} finally {
+  await browser?.close();
+  server.closeAllConnections();
+  await new Promise(resolve => server.close(resolve));
+}
