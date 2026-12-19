@@ -1,7 +1,7 @@
 import { createTutorial } from '/shared/tutorial.js';
-import { createGame, viewFor, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js';
+import { createGame, viewFor, previewCollection, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js';
 import { botStep } from '/shared/ai.js';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js';
+import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js';
 
 import { portraits } from '/shared/portraits.js';
 
@@ -39,7 +39,7 @@ let dayShown = 0;
 let tutorial = false;
 let returnRoom = null;
 const actionLine = () => view.actionLine || view.line;
-let lastPileCount = 0;
+
 
 function makeSoloDriver(name, botCount, { lesson = false, seats = [] } = {}) {
   const botNames = ['Madame Defarge-Bot', 'Sans-Culotte-Bot', 'Citoyen Bot', 'Robespierre-Bot'];
@@ -157,20 +157,8 @@ function onView(v) {
   const changed = !view || view.version !== v.version || view.you !== v.you;
   view = v;
   if (!changed) return;
-  if (!sel) requestAnimationFrame(() => { const line = $('#line'); line.scrollLeft = line.scrollWidth; });
   sel = null;
   confirmation = null;
-  requestAnimationFrame(() => {
-    const l = $('#line');
-    if (l) l.scrollLeft = l.scrollWidth; // front of the line sits by the guillotine
-  });
-  const piles = v.players.reduce((n, p) => n + p.pile.length, 0);
-  if (piles > lastPileCount && lastPileCount > 0) {
-    const g = $('#guillotine');
-    g.classList.add('drop');
-    setTimeout(() => g.classList.remove('drop'), 600);
-  }
-  lastPileCount = piles;
   render();
   let overlap = Math.min(previousLog.length, v.log.length);
   while (overlap && !previousLog.slice(-overlap).every((event, i) => event === v.log[i])) overlap--;
@@ -184,16 +172,18 @@ function onView(v) {
   }
 }
 
-const myTurn = () => view && view.you !== null && view.current === view.you && !view.pendingChoice;
-const EMBLEMS = {
-  king: '🚀', marie: '📦', regent: '🥽', robespierre: '🤖', duke: '⛵', baron: '🪟',
-  count: '🔎', countess: '🔍', lord: '🧥', lady: '📈', fast: '🏝️', waiting: '💼',
-  cartographer: '🧭', coiffeur: '✂️', pissboy: '🪣',
-  cardinal: '📡', archbishop: '🎙️', badnun: '💄', bishop: '📺', heretic: '🥤', priest: '⛪', priest2: '🔥',
-  governor: '🤠', mayor: '🌆', councilman: '🗳️', judge: '⚖️', judge2: '⚖️', tax: '🧾', landlord: '🔑', rival: '🪓', sheriff: '⭐', sheriff2: '⭐',
-  spy: '🕶️', general: '🏦', colonel: '💰', captain: '🏰', lieutenant: '🎧', lieutenant2: '📊',
-  tragic: '📢', hero: '🩺', clown: '🎪', innocent: '🏠', martyr: '🛵', martyr2: '📦', martyr3: '🍎',
+const myTurn = () => view && view.phase !== 'gameover' && view.you !== null && view.current === view.you && !view.pendingChoice;
+
+// Distinct silhouettes keep the categories legible without color or emoji fonts.
+const symbols = {
+  purple: ['Tech', 'M3 6l5 5 4-8 4 8 5-5-3 11H6zM6 21h12'],
+  blue: ['Media', 'M8 20l4-11 4 11M9 17h6M8 5q-4 4 0 8M16 5q4 4 0 8M5 2q-7 7 0 14M19 2q7 7 0 14M12 8v1'],
+  green: ['Politics', 'M2 12h20M3 20h18M6 15v3m4-3v3m4-3v3m4-3v3M5 12a7 7 0 0 1 14 0M12 4V2'],
+  red: ['Finance', 'M3 3h18v18H3zM7 12a5 5 0 1 1 10 0 5 5 0 1 1-10 0M12 12V8m0 4 4 2m-4-2-4 2'],
+  grey: ['People', 'M2 12 12 3l10 9M5 10v11h5v-7h4v7h5V10'],
 };
+const glyph = path => `<svg viewBox="0 0 24 24" class="glyph" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
+const chain = glyph('M10 8l4-4a4 4 0 0 1 6 6l-4 4M8 10l-4 4a4 4 0 0 0 6 6l4-4M8 16l8-8');
 const NEED_NOBLE = ['moveF', 'moveB', 'toFront', 'discardNoble', 'replaceNoble'];
 const NEED_PLAYER = ['afterYou', 'tough', 'callous', 'rush', 'swapHands', 'missingHeads', 'missed', 'peekDiscard'];
 
@@ -235,17 +225,21 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
   if (c.kind === 'noble') {
     const cat = CATEGORIES[c.color];
     el.classList.add('c-' + c.color);
-    const portrait = portraits[c.uid.slice(2)];
-    const picture = portrait
-      ? `<img class="portrait" src="${esc(portrait.src)}" alt="${esc(portrait.alt)}">`
-      : `<span class="emblem" aria-hidden="true">${EMBLEMS[c.uid.slice(2)] || cat.glyph}</span>`;
+    const id = c.uid.slice(2);
+    const portrait = portraits[id];
+    const [short, path] = symbols[c.color];
+    const linked = NOBLE_BY_ID[id].effect === 'pair' || NOBLE_BY_ID[id].pts === 'guards';
     el.dataset.card = c.uid;
-    el.innerHTML = `<span class="pts${String(c.pts).startsWith('-') || String(c.pts).startsWith('−') ? ' neg' : ''}">${esc(c.pts)}</span>
-      <span class="cname">${esc(c.name)}</span><span class="ctitle">${esc(c.title)}</span>
-      ${picture}
-      ${c.fx ? `<span class="fx">${esc(c.fx)}</span>` : ''}
-      <span class="cat"><span class="glyph">${cat.glyph}</span> ${cat.label}</span>`;
-    el.setAttribute('aria-label', `${c.name}, ${c.title}, ${cat.label}, ${c.pts} points. ${c.fx || ''} ${portrait?.alt || ''}`);
+    el.innerHTML = `<span class="crest">
+        <span class="pts${/^[-−]/.test(c.pts) ? ' neg' : ''}">${esc(c.pts)}</span>
+        ${linked && !mini ? chain : ''}${glyph(path)}
+      </span>
+      <img class="portrait" src="${esc(portrait.src)}" alt="${esc(portrait.alt)}" width="512" height="512">
+      <span class="cname">${esc(c.name)}</span>
+      <span class="cat">${short}</span>
+      <span class="ctitle">${esc(c.title)}</span>
+      ${c.fx ? `<span class="fx">${esc(c.fx)}</span>` : ''}`;
+    el.setAttribute('aria-label', `${c.name}, ${c.title}, ${cat.label}, ${c.pts} points. ${c.fx || ''} ${portrait.alt}`);
   } else {
     el.dataset.card = c.uid;
     el.classList.add('action-card');
@@ -267,6 +261,13 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
   return el;
 }
 
+let renderedVersion;
+function lineWasRendered(v) {
+  const same = renderedVersion === v.version;
+  renderedVersion = v.version;
+  return same;
+}
+
 function render() {
   if (!view) return;
   const v = view;
@@ -276,6 +277,7 @@ function render() {
   const previous = document.activeElement;
   const group = previous.closest('#line, #hand, #players, #choice, #controls');
   const oldId = previous.dataset.card;
+  const sameLine = lineWasRendered(v);
   const oldLineScroll = $('#line').scrollLeft;
   const oldHandScroll = $('#hand').scrollLeft;
   // players bar
@@ -285,10 +287,11 @@ function render() {
     const chip = document.createElement('div');
     const canTarget = sel && NEED_PLAYER.includes(sel.effect) && playerLegal(i)
       || v.pendingChoice?.yours && v.pendingChoice.type === 'clown' && i !== v.you;
+    chip.dataset.seat = i;
     chip.className = 'player-chip' + (i === v.current ? ' active' : '') + (p.isYou ? ' you' : '') + (canTarget ? ' targetable' : '');
     chip.innerHTML = `<span class="p-name">${esc(p.name)}${p.type === 'bot' ? ' <span class="bot">bot</span>' : ''}</span>
       <button type="button" class="p-score num scoreBtn" aria-label="${esc(p.name)}, ${p.score} points. View score breakdown.">${p.score}</button>
-      <span class="p-hand">🃏 ${p.handCount}</span><span class="p-pile">🖼 ${p.pile.length}</span>`;
+      <span class="counts">Hand ${p.handCount} · Pile ${p.pile.length}</span>`;
     chip.querySelector('.scoreBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       openModal(`<h2>${esc(p.name)} — ${p.score} points</h2><div class="breakdown-body">${p.breakdown.map((b) => `<div>${esc(b.label)}: <span class="num">${b.value}</span></div>`).join('') || 'Nothing deposed yet.'}</div>`);
@@ -326,7 +329,8 @@ function render() {
     if (p.pile.length) {
       const row = document.createElement('div');
       row.className = 'pile-row';
-      row.innerHTML = '<span class="pile-label">deposed:</span>';
+      row.setAttribute('aria-label', p.name + '’s score pile');
+      row.setAttribute('role', 'group');
       for (const pc of p.pile) {
         const canPick = sel?.effect === 'clerical'
           && ((i === v.you && !sel.mine) || (i !== v.you && sel.mine));
@@ -353,7 +357,7 @@ function render() {
   // line (rendered back-to-front so the front sits by the guillotine)
   const lineEl = $('#line');
   lineEl.innerHTML = '';
-  $('#lineMeta').textContent = `Day ${v.day} of 3 · ${v.line.length} in line · ${v.nobleDeck} in the motorcade (deck) · front is at the guillotine →`;
+  $('#lineMeta').textContent = `Day ${v.day}/3 · ${v.line.length} in line · ${v.nobleDeck} in deck`;
   if (!v.line.length) lineEl.innerHTML = '<span class="line-empty">The line is empty — the day turns over.</span>';
   const previewLine = sel ? actionLine() : v.line;
   const orderFirst4 = new Set(previewLine.slice(0, 4).map((c) => c.uid));
@@ -390,7 +394,8 @@ function render() {
   logEl.innerHTML = v.log.map((m) => `<li>${esc(m)}</li>`).join('');
   logEl.scrollTop = logEl.scrollHeight;
   renderCoach(v);
-  $('#line').scrollLeft = oldLineScroll;
+  lineEl.scrollLeft = sameLine ? oldLineScroll : lineEl.scrollWidth;
+  $('#handCue').textContent = $('#hand').scrollWidth > $('#hand').clientWidth ? 'Scroll for more ↔' : '';
   $('#hand').scrollLeft = oldHandScroll;
   for (const row of [$('#line'), $('#hand')]) {
     const cards = [...row.querySelectorAll('button')];
@@ -412,12 +417,13 @@ function renderHand(v) {
   hand.innerHTML = '';
   const mine = v.players[v.you];
   if (!mine || !mine.hand) { hand.innerHTML = '<span class="hand-empty">Spectating.</span>'; return; }
+  let number = 0;
   const discarding = v.pendingChoice?.yours && v.pendingChoice.type === 'discardAction';
   for (const c of mine.hand) {
     const judge = v.line[0]?.uid.startsWith('n:judge');
     const lock = c.line && v.players.some(p => p.faceups.some(f => f.effect === 'callous'));
     const playable = myTurn() && v.phase === 'action' && v.actionsLeft > 0 && !judge && !lock;
-    hand.append(cardEl(c, {
+    const button = cardEl(c, {
       targetable: discarding || playable,
       selected: sel?.uid === c.uid,
       unplayable: !playable && !discarding,
@@ -449,7 +455,9 @@ function renderHand(v) {
         render();
         if (sel) $('#screen-game .line .targetable, #screen-game .target-player')?.focus();
       },
-    }));
+    });
+    button.querySelector(".cname").dataset.position = ++number;
+    hand.append(button);
   }
   if (!mine.hand.length) hand.innerHTML = '<span class="hand-empty">No tricks left — the line decides.</span>';
 }
@@ -772,7 +780,7 @@ function startLocal(next, preserveRoom = false) {
   closeModal();
   dayShown = 0;
   gameOverShownFor = -1;
-  lastPileCount = 0;
+  renderedVersion = null;
   show('game');
   window.scrollTo(0, 0);
   driver.emit();
@@ -895,7 +903,7 @@ function enterLobby(room) {
   view = null;
   dayShown = 0;
   gameOverShownFor = -1;
-  lastPileCount = 0;
+  renderedVersion = null;
   try { sessionStorage.setItem('gr-room', JSON.stringify(room)); } catch { /* private mode */ }
   $('#roomCode').textContent = room.code;
   const url = new URL(location.href);

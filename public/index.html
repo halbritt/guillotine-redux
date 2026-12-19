@@ -6,7 +6,7 @@
 <title>Guillotine Redux — depose the oligarchs</title>
 <meta name="description" content="A darkly comic card game of deposing cartoon billionaire oligarchs and their puppets. No gore.">
 <link rel="stylesheet" href="/style.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2317130c'/><path d='M8 28V6h2v22zM22 28V6h2v22zM8 6h16v2H8zM9 10l14 4-14 4z' fill='%23c9a227'/></svg>">
+<link rel="icon" href="/seal.svg">
 </head>
 <body>
 <header class="top">
@@ -22,32 +22,24 @@
 <main>
   <section class="screen" id="screen-home">
     <div class="hero">
-      <h1>Guillotine Redux</h1>
-      <div id="showcase" class="showcase"></div>
-      <button class="btn primary big" id="tutorialBtn" type="button">Learn in 2 minutes</button>
-      <p class="lede">Paris, 1789, had the right queue management.
-        Redux lines up today's tech billionaires, media priests, political
-        puppets and finance bros before a very public Tribunal. On your turn,
-        play one dirty trick to rearrange the line — then depose whoever is
-        at the front. Most points after three days wins. The crowd boos if
-        you depose one of The People, so mind the grey cards.</p>
-      <p class="note">A darkly comic game about deposing cartoon oligarchs; no
-        gore. Unofficial fan adaptation of Guillotine (WotC, 1998) — names,
-        art and text here are satire.</p>
+      <div class="headline">
+        <h1>Guillotine <span class="accent">Redux</span></h1>
+        <p class="lede">Three days. One very public Tribunal. Play a dirty trick to rearrange the line, then depose whoever’s at the front. Most points wins. Mind the grey cards.</p>
+        <button class="btn primary big" id="tutorialBtn" type="button">Learn in 2 minutes</button>
+        <p class="note">A satirical card game for 2–5 players. All portraits are caricatures.</p>
+      </div>
+      <div id="showcase" class="showcase" role="group" aria-label="Inspect a sample card"></div>
     </div>
 
-    <div class="panel">
-      <h2>Take your seat, executioner</h2>
-      <div class="field">
-        <label for="nameInput">Your name</label>
-        <input id="nameInput" maxlength="24" autocomplete="nickname" placeholder="Citoyen …">
-      </div>
+    <div class="panel seat">
+      <label for="nameInput">Your name</label>
+      <input id="nameInput" maxlength="24" autocomplete="nickname" placeholder="Citoyen …">
     </div>
 
     <div class="mode-cards">
       <div class="mode-card">
         <div class="mode-title">Solo vs the bots</div>
-        <p class="mode-desc">Practice your depositions against 1–4 rival liquidators who never read your hand.</p>
+        <p class="mode-desc">Practice against 1–4 rival liquidators.</p>
         <div class="field">
           <label for="botCount">Bots</label>
           <select id="botCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
@@ -56,7 +48,7 @@
       </div>
       <div class="mode-card">
         <div class="mode-title">Online with friends</div>
-        <p class="mode-desc">Create a room, share the link, and take-that your way across the internet. Add bots to fill the scaffold.</p>
+        <p class="mode-desc">Create a room and share the link, or join by code.</p>
         <button class="btn primary big mode-cta" id="createBtn" type="button">Create room</button>
         <div class="field-row">
           <input id="joinCode" maxlength="4" placeholder="CODE" aria-label="Room code">
@@ -77,6 +69,7 @@
 
   <section class="screen panel" id="handoff" hidden aria-labelledby="handoffTitle">
     <h2 id="handoffTitle">Pass the device</h2>
+    <p id="handoffSummary"></p>
     <button type="button" class="btn primary big" id="revealSeat"></button>
   </section>
 
@@ -91,7 +84,7 @@
           <button class="btn" id="copyLinkBtn" type="button">Copy</button>
         </div>
       </div>
-      <h3>Executioners present</h3>
+      <h3>Players present</h3>
       <ul class="member-list" id="memberList"></ul>
       <div id="hostControls" hidden>
         <div class="field">
@@ -105,28 +98,18 @@
   </section>
 
   <section class="screen" id="screen-game" hidden>
-    <section id="coach" class="panel" hidden></section>
+    <section id="coach" class="panel" aria-label="Guided turn" hidden></section>
     <div class="players-bar" id="players"></div>
     <div class="hint-bar"><span class="hint" id="hint">…</span><div class="hint-sub" id="hintSub"></div></div>
     <div class="board">
       <ol id="turnSteps" class="turn-steps" aria-label="Turn steps"><li>Action</li><li>Depose</li><li>Draw</li></ol>
-      <div class="line-meta" id="lineMeta"></div>
+      <div class="line-meta"><span id="lineMeta"></span><strong>Front →</strong></div>
       <div class="line-wrap">
-        <div class="line" id="line"></div>
-        <div class="guillotine" id="guillotine" aria-hidden="true">
-          <svg viewBox="0 0 80 110" width="72" height="99">
-            <rect x="10" y="6" width="7" height="98" fill="#2b2113"/>
-            <rect x="63" y="6" width="7" height="98" fill="#2b2113"/>
-            <rect x="6" y="2" width="68" height="7" fill="#c9a227"/>
-            <path class="blade" d="M17 14 L63 26 L63 38 L17 26 Z" fill="#d8d8dc" stroke="#777"/>
-            <polyline points="14,86 28,80 40,88 52,76 66,92" fill="none" stroke="#b91c1c" stroke-width="3"/>
-          </svg>
-          <div class="g-label">the Tribunal</div>
-        </div>
+        <div class="line" id="line" role="group" aria-label="The line, front on the right"></div>
       </div>
-      <div class="choice-bar" id="choice" hidden></div>
-      <div class="controls" id="controls"></div>
-      <div class="hand-wrap"><h3>Your dirty tricks</h3><div class="hand" id="hand"></div></div>
+      <div class="choice-bar" id="choice" role="group" aria-label="Decision" hidden></div>
+      <div class="controls" id="controls" role="group" aria-label="Your move"></div>
+      <div class="hand-wrap"><h3>Your dirty tricks <small id="handCue"></small></h3><div class="hand" id="hand" role="group" aria-label="Your Action cards"></div></div>
     </div>
     <aside class="side">
       <h3>Proceedings</h3>
