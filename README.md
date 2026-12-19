@@ -1,54 +1,85 @@
-# guillotine-redux
+# Guillotine Redux
 
-A web-based reskin of the card game *Guillotine* (Wizards of the Coast, 1998,
-designed by Paul Peterson) for the age of billionaire oligarchs and their
-puppets. Rival executioners collect the nobles at the front of the line over
-three days; the most valuable heads win. In Redux, the line is tech
-billionaires, media moguls, political puppets, and their enablers.
+A satirical card game about a public Tribunal. Play an optional Action to
+change the queue, collect the figure at the **right-hand front**, then draw
+automatically. After three days, the highest score wins. Tied players compare
+how many figures they collected. If that count is tied too, they share the win.
 
-This is an unofficial, non-commercial fan adaptation. Game mechanics mirror
-the original (50-card Noble deck, 60-card Action deck, three days of twelve);
-names, art, and text are new satire.
-
-## Direction
-
-- [direction-ux.md](direction-ux.md) — verified rules baseline, core loop,
-  onboarding, failure hints, turn flow, scoring, accessibility, and open
-  rules ambiguities with a proposed ruling for each.
-- [direction-art.md](direction-art.md) — original deck composition, 1:1
-  reskin mapping with point values preserved, real-names vs parody-names
-  rosters, action-card reskin, visual direction, and tone guardrails.
-
-## Decided (owner, 2026-12-18)
-
-- **Players:** solo vs AI **and** online multiplayer rooms.
-- **Naming:** real names (the real-names roster in direction-art.md §3; grey
-  "People" cards stay generic). Card faces are typographic caricature —
-  name, title and category emblem; no photographic likenesses ship.
-- **Address:** [guillotine.harm.org](https://guillotine.harm.org/).
+This is an unofficial, non-commercial fan adaptation of Paul Peterson's
+*Guillotine* (Wizards of the Coast, 1998). The court titles and proceedings
+are fiction. The real-name roster uses static editorial portraits and has
+not had legal review. The seven People, the Chief of Staff and the five
+Private Security cards stay generic.
 
 ## Play
 
-Held on `proximal`, wired like the other public harm.org apps: a Node
-service on loopback (`127.0.0.1:8884`) serving the static client and acting
-as rules authority for online rooms (SSE + POST, zero dependencies), behind
-the proximal Cloudflare Tunnel. Releases are clean-HEAD archives swapped
-atomically into `~/.local/share/guillotine-redux/current` under a systemd
-`--user` unit — see [deploy/README.md](deploy/README.md). No GitHub Pages.
+- **Learn in 2 minutes** starts a six-figure practice day with a fixed hand.
+  Follow the cues to move Larry Ellison to the front, collect him, draw,
+  skip an Action and see a chained collection. Normal days start with twelve
+  figures. Help lets you replay the lesson.
+- **Solo** runs locally against one to four bots. They plan from their own
+  seat's view. Other hands become visible only when a played card grants a
+  peek. The bot estimates unknown cards with a separate deal.
+- **Pass and play** shares one device between named players, with optional
+  bots. Hand the device to the named player before revealing a hand. A
+  different person may need to decide in the middle of a turn. Changing
+  windows covers private information. Local games live in the page and
+  end on reload. A shared screen relies on players respecting the handoff.
+- **Online** seats two to five people and bots. Share the four-character
+  code or room link. Only the host starts play and can replace a guest
+  with a bot. Reload the same tab to reattach. Replacement retires the
+  guest's seat permanently. The server holds rooms in memory, so a server
+  restart ends them. Inactive lobbies and finished games expire after two
+  hours, other inactive rooms after twelve.
 
-Solo games run the same shared engine entirely in your browser; bots never
-see hidden information. Online rooms seat 2–5 by 4-character code or link,
-with optional bot fill.
+The [hosted game](https://guillotine.harm.org/) runs on proximal. See the
+[deployment runbook](deploy/README.md) for the release layout.
+
+## Rulings
+
+- A Judge at the front blocks Step 1. Once an Action is played, Erik Prince
+  slips to the back before targeting. Use the resulting order for movement
+  distances, the first four positions and After You.
+- **Algorithm Update** may also be played just after another player's
+  Action finishes, including any required choices. The holder can privately
+  pass. An interrupt leaves the original player's collection or bonus Action
+  intact and costs no Action next turn. The Judge allows this reply. Locked
+  Replies blocks line changes, including this reply, wherever it sits.
+- Private Security scores 1, 4, 9, 16 or 25 for the set. Larry Page and
+  Sergey Brin together score eight. The Whistleblower counts every grey
+  figure in its pile, including itself, at −1. Numb Public makes each grey
+  figure worth +1, including the Whistleblower. Click a score for the math.
+- Peter Thiel takes the next figure with him even when collected indirectly.
+  Sam Altman stops further collections and ends the day. The current player
+  still draws. Hands, piles and face-up effects carry over to the next day.
+
+The original [UX brief](direction-ux.md) and [art brief](direction-art.md)
+describe design goals. [Playtest notes](playtest.md) track what was verified.
 
 ## Develop
 
-```bash
-npm test     # engine rules (20 full bot games), deck math, server rooms
-npm start    # http://127.0.0.1:8884
+Use Node.js 20 or later. The app and Node test suite have no package dependencies.
+
+```sh
+npm test
+PORT=0 npm start
+BOT_GAME_SEEDS=100 node --test --test-name-pattern='progress and conserve' test/engine.test.js
 ```
 
-Layout: `shared/` pure engine + cards + bot (browser and server run the
-identical rules), `server/` rooms and static hosting, `public/` the client,
-`test/` the suite, `deploy/` proximal service files. House rulings for the
-original's ambiguous corners are documented in direction-ux.md §9 and in the
-in-game Help.
+The server prints its assigned loopback port. Solo, local play and online
+rooms use the same rules in `shared/`. The client is in `public/`, and
+`server/server.js` serves the app and owns online moves and personalized
+event streams. Each test server listens on a disposable loopback port.
+
+The browser checks use a separately installed Playwright and Chromium.
+On the campaign host, run the following from the checkout.
+
+```sh
+export PLAYWRIGHT_MODULE="$HOME/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs"
+mise run host:exec --timeout 3m --weight 1 -- node test/browser-client.mjs
+mise run host:exec --timeout 3m --weight 1 -- node test/online-browser.mjs
+```
+
+On other hosts, set `PLAYWRIGHT_MODULE` to the absolute path of Playwright's
+`index.mjs` or let Node resolve the package locally. Each browser script starts
+its own server and closes its browser and rooms on exit.
