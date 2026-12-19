@@ -39,11 +39,26 @@ The [hosted game](https://guillotine.harm.org/) runs on proximal. See the
 [deployment runbook](deploy/README.md) for the release layout.
 
 Use **1–9** to pick a trick, **S** to skip, arrow keys to move focus,
-**Enter** to activate and **Esc** to cancel. **Space** picks up and drops
-a card during a reorder. Right-click, long-press or focus a card and
-press **I** to inspect. Open Help with **H** or **?**, the Log with **L**,
-and Settings with **,**. Scroll the hand and line sideways on smaller
-screens. Tap the score seal to check the breakdown.
+**Enter** to activate and **Esc** to dismiss a tip or cancel a move.
+**Space** picks up and drops a card during a reorder. Open Help with
+**H** or **?**, the Log with **L**, and Settings with **,**. Scroll the
+hand and line sideways on smaller screens. Tap a score for the breakdown.
+
+### Tips and sound
+
+Hover over a card, score or button, or move keyboard focus to it. Tips
+show why a trick is blocked, who would be at the front after a move and
+how a collection would change the score. On touchscreens, hold a card to
+inspect it or hold a control for a hint. Hold **Confirm** to reread the
+consequences. Only a tap commits the move on a touchscreen. Right-click
+or press **I** on a focused card to inspect it. Inspection still works
+with tooltips off.
+
+Use the speaker button or **M** to mute and unmute. Settings lets you
+adjust the volume, preview a sound and switch tooltips on or off. Your
+browser remembers these preferences when local storage is available.
+The game generates short effects on your device after you interact with
+the page. You can also follow the action on the table and in the Log.
 
 ## Rulings
 
@@ -90,6 +105,7 @@ On the campaign host, run the following from the checkout.
 ```sh
 export PLAYWRIGHT_MODULE="$HOME/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs"
 mise run host:exec --timeout 3m --weight 1 -- node test/browser-client.mjs
+mise run host:exec --timeout 3m --weight 1 -- node test/feedback.mjs
 mise run host:exec --timeout 3m --weight 1 -- node test/online-browser.mjs
 mise run host:exec --timeout 3m --weight 1 -- node test/decisions.mjs
 mise run host:exec --timeout 3m --weight 1 -- node test/playthrough.mjs

@@ -1,5 +1,28 @@
 # Playtest & gate log — Guillotine Redux
 
+## Sound effects and tooltips · 2026-12-19
+
+This follow-up starts at `94c589a`. The independent scores below apply
+to the repair campaign. This change has separate test evidence.
+
+- `npm test` passed 54 checks. The six sound tests cover the eight short
+  effects, turn and interrupt timing, mute, background tabs and delayed
+  or denied playback. The game generates the samples locally.
+- `test/feedback.mjs` measured a nonzero signal after the volume control
+  in Chromium. Muting and tooltip settings survived reload. Blocking
+  storage and disabling Web Audio left the lesson playable.
+- Mouse, keyboard and emulated touch checks covered hint dismissal, focus,
+  blocked tricks and private handoff. Holding Confirm left the move open
+  with tips on and off. A later tap committed it. The 390 px touch run
+  also checked header and page widths from 320 through 768 px.
+- A second Security card showed a set worth 4 and a score change of +3.
+  Completing the Page–Brin pair showed +6. The checks also covered Numb
+  Public, the Mascot, After You and a hand swap. Two clients in a disposable
+  room verified private chimes, a silent reconnect and cleanup of stale tips.
+
+These checks used headless Chromium. Physical speaker output, phone hardware
+and spoken screen readers remain unverified.
+
 ## Repair campaign · 2026-12-19
 
 The starting release was `959140d92d88aa923ec77c50b3217c25fe3a072e`.
