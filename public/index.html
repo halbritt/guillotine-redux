@@ -14,13 +14,17 @@
   <span class="tagline">the oligarchs have formed an orderly line</span>
   <span class="spacer"></span>
   <button class="btn ghost" id="helpBtn" type="button">How to play</button>
+  <button class="btn ghost" id="logBtn" type="button" hidden>Log</button>
+  <button class="btn ghost" id="settingsBtn" type="button">Settings</button>
   <button class="btn ghost" id="homeBtn" type="button" hidden>Leave game</button>
 </header>
 
 <main>
   <section class="screen" id="screen-home">
     <div class="hero">
-      <h1>Heads will roll.<br>Figuratively. Legally.</h1>
+      <h1>Guillotine Redux</h1>
+      <div id="showcase" class="showcase"></div>
+      <button class="btn primary big" id="tutorialBtn" type="button">Learn in 2 minutes</button>
       <p class="lede">Paris, 1789, had the right queue management.
         Redux lines up today's tech billionaires, media priests, political
         puppets and finance bros before a very public Tribunal. On your turn,
@@ -59,7 +63,21 @@
           <button class="btn mode-cta" id="joinBtn" type="button">Join</button>
         </div>
       </div>
+      <form id="localSetup" class="mode-card">
+        <div class="mode-title">Pass and play</div>
+        <p class="mode-desc">Share this device. Reveal each hand privately.</p>
+        <label for="localNames">Other players, comma-separated</label>
+        <input id="localNames" required maxlength="103" placeholder="Alex, Sam">
+        <label for="localBots">Bots</label>
+        <select id="localBots"><option>0</option><option>1</option><option>2</option><option>3</option></select>
+        <button class="btn primary" type="submit">Play on this device</button>
+      </form>
     </div>
+  </section>
+
+  <section class="screen panel" id="handoff" hidden aria-labelledby="handoffTitle">
+    <h2 id="handoffTitle">Pass the device</h2>
+    <button type="button" class="btn primary big" id="revealSeat"></button>
   </section>
 
   <section class="screen" id="screen-lobby" hidden>
@@ -87,9 +105,11 @@
   </section>
 
   <section class="screen" id="screen-game" hidden>
+    <section id="coach" class="panel" hidden></section>
     <div class="players-bar" id="players"></div>
     <div class="hint-bar"><span class="hint" id="hint">…</span><div class="hint-sub" id="hintSub"></div></div>
     <div class="board">
+      <ol id="turnSteps" class="turn-steps" aria-label="Turn steps"><li>Action</li><li>Depose</li><li>Draw</li></ol>
       <div class="line-meta" id="lineMeta"></div>
       <div class="line-wrap">
         <div class="line" id="line"></div>
@@ -120,9 +140,10 @@
   Coast, Hasbro, or any billionaire. Depose responsibly.
 </footer>
 
-<div class="modal" id="modal" role="dialog" aria-modal="true" hidden>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
   <div class="modal-card">
     <button class="btn ghost modal-close" id="modalClose" type="button" aria-label="Close">✕</button>
+    <h2 id="modalTitle" class="visually-hidden"></h2>
     <div id="modalBody"></div>
   </div>
 </div>

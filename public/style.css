@@ -559,3 +559,97 @@ button.card { font: inherit; cursor: pointer; }
   .log { max-height: none; overflow: visible; }
   #screen-game { display: block; }
 }
+
+/* Portrait cards use the illustration as the largest element. */
+.showcase { display: flex; justify-content: center; align-items: stretch; gap: .5rem; margin: .75rem auto; }
+.line, .hand, .showcase { align-items: stretch; }
+.card {
+  aspect-ratio: auto;
+  min-width: 0;
+  height: auto;
+  padding: .35rem;
+  overflow: visible;
+  background: #fff7df;
+  border-radius: 5px;
+  align-items: stretch;
+}
+.line .card, .showcase .card { width: clamp(102px, 9vw, 130px); }
+.card .portrait {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center 35%;
+  order: -1;
+  border: 1px solid var(--cat);
+}
+.card .cname, .card .ctitle, .card .fx {
+  display: block;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  padding-inline: 0;
+}
+.card .cname { font: 800 .94rem/1.1 var(--serif); margin: .45rem 0 .2rem; }
+.card .fx, .card .cat { font-size: .8rem; }
+.card .cat { position: static; margin-top: auto; padding-top: .3rem; }
+.card .portrait ~ .cname { margin-top: .45rem; }
+.card:not(.action-card):not(:has(.portrait)) .cname { margin-top: 2.1rem; }
+.card.c-grey { background: #f0efea; box-shadow: var(--shadow); }
+.card.c-grey .pts { background: #e0e0dc; }
+.card.front { outline: 3px solid #961e24; outline-offset: -1px; }
+.card.front::after { content: "Front · next"; font-weight: 800; font-size: .74rem; margin-top: .25rem; }
+.pile-row .mini { width: 70px; min-height: 100px; }
+.pile-row .mini .cname { margin: .25rem 0; font-size: .76rem; }
+.pile-row .mini .pts { min-width: 23px; height: 23px; padding: 0 2px; font-size: .69rem; inset: .25rem auto auto .25rem; }
+.pile-row .mini .fx, .pile-row .mini .ctitle, .pile-row .mini .cat { display: none; }
+.hand .action-card { width: clamp(138px, 14vw, 185px); min-height: 118px; }
+.hand .action-card .fx { font-size: .875rem; }
+.hand .card.unplayable { opacity: .8; }
+#coach { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+#coach[hidden] { display: none; }
+#controls { margin-block: .8rem; }
+#controls p { flex-basis: 100%; }
+#choice .btn { margin: .45rem .35rem 0 0; }
+#localSetup { display: flex; flex-direction: column; gap: .55rem; }
+#modalBody { padding-top: 2rem; }
+:focus-visible { outline: 3px solid #9a300a !important; outline-offset: 2px; }
+header.top, .hint-bar { position: static; }
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (max-width: 820px) {
+  header.top { flex-wrap: wrap; gap: .25rem; }
+  header.top .logo { flex-basis: 100%; }
+  .board { padding: .55rem; }
+  .line-wrap { padding: .35rem; }
+  .guillotine { width: 35px; }
+  .guillotine svg { width: 30px; }
+  .player-chip { min-width: 0; }
+  .btn { min-height: 44px; }
+}
+.turn-steps {
+  display: flex;
+  gap: 1rem;
+  list-style: none;
+  margin: 0 0 .5rem;
+  padding: 0;
+  color: #483d2a;
+}
+.turn-steps [aria-current] { color: var(--ink); font-weight: 800; text-decoration: underline; text-underline-offset: .25em; }
+.order-slot {
+  position: absolute;
+  inset: .35rem .35rem auto auto;
+  min-width: 1.6rem;
+  background: var(--ink);
+  color: #fff7df;
+  border-radius: 50%;
+  font-weight: 800;
+}
+.card:has(.portrait), .card.targetable:has(.portrait) { animation: none; transition: none; }
+.card:has(.portrait):hover { transform: none; }
+.player-chip .pile-row {
+  flex: 1 0 100%;
+  width: 0;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: .3rem;
+}
+.player-chip .pile-row .pile-label { flex: 0 0 auto; }
