@@ -3,7 +3,7 @@ import { createGame, viewFor, playAction, endActionPhase, doCollect, resolveChoi
 import { botStep } from '/shared/ai.js';
 import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js';
 
-const { portraits = {} } = await import('/shared/portraits.js').catch(() => ({}));
+import { portraits } from '/shared/portraits.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,6 +37,7 @@ let confirmation = null;
 let moving = false;
 let dayShown = 0;
 let tutorial = false;
+let returnRoom = null;
 const actionLine = () => view.actionLine || view.line;
 let lastPileCount = 0;
 
@@ -106,11 +107,12 @@ async function api(path, body) {
 
 function makeOnlineDriver(room) {
   const d = {
+    room,
     you: room.playerIdx,
     es: null,
     emit() {},
     async move(m) {
-      await api(`/api/rooms/${room.code}/move`, { token: room.token, move: m });
+      await api(`/api/rooms/${room.code}/move`, { token: room.token, move: { ...m, version: view.version } });
     },
     async replaceSeat(idx) {
       await api(`/api/rooms/${room.code}/replace`, { token: room.token, playerIdx: idx });
@@ -124,6 +126,11 @@ function makeOnlineDriver(room) {
         if (!snap.started) { renderLobby(room, snap); return; }
         show('game');
         onView(snap.view);
+      });
+      d.es.addEventListener('replaced', () => {
+        if (driver !== d) return;
+        $('#homeBtn').click();
+        fail('The host handed this seat to a bot.');
       });
       d.es.onerror = () => { if (driver === d) $('#hintSub').textContent = 'Connection hiccup — the Tribunal is reconnecting…'; };
     },
@@ -248,13 +255,15 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
   }
   el.addEventListener('contextmenu', e => { e.preventDefault(); inspect(c); });
   let hold = null;
+  let held = false;
   el.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'touch' && !confirmation) hold = setTimeout(() => inspect(c), 550);
+    held = false;
+    if (e.pointerType === 'touch' && !confirmation) hold = setTimeout(() => { held = true; inspect(c); }, 550);
   });
   for (const event of ['pointerup', 'pointercancel', 'pointerleave']) {
     el.addEventListener(event, () => { clearTimeout(hold); });
   }
-  if (onClick) el.addEventListener('click', () => { if ($('#modal').hidden && !confirmation) onClick(); });
+  if (onClick) el.addEventListener('click', () => { if (!held && $('#modal').hidden && !confirmation) onClick(); });
   return el;
 }
 
@@ -424,6 +433,10 @@ function renderHand(v) {
           else inspect(c);
           return;
         }
+        if (tutorial && v.day === 1 && mine.pile.length) {
+          fail('Choose Skip Action (S) to keep your hand for later.');
+          return;
+        }
         if (tutorial && v.day === 1 && !mine.pile.length && c.uid !== 'a:posted#0') {
           fail('Choose Posted Through It (2) to bring Larry Ellison forward.');
           return;
@@ -464,6 +477,7 @@ function nobleClicked(c) {
 function confirmMove(description, commit) {
   confirmation = { description, commit, returnTo: document.activeElement };
   renderControls(view);
+  renderCoach(view);
   $('#confirmMove').focus();
 }
 
@@ -544,7 +558,7 @@ async function collectNow() {
     for (let i = 0; i < 30 && view?.phase !== 'collect' && !view?.pendingChoice; i++) {
       await new Promise((r) => setTimeout(r, 100));
     }
-    if (view?.phase !== 'collect') return;
+    if (view?.phase !== 'collect' || !myTurn()) return;
   }
   takeMove({ type: 'collect' });
 }
@@ -553,6 +567,10 @@ function offerCollect() {
   const front = view.line[0];
   if (tutorial && view.day === 1 && !view.players[0].pile.length && front?.uid !== 'n:duke') {
     fail('Play Posted Through It (2) and bring Larry Ellison to the front first.');
+    return;
+  }
+  if (tutorial && view.day === 1 && view.phase === 'action' && view.players[0].pile.length) {
+    fail('Choose Skip Action (S), then depose the front figure.');
     return;
   }
   confirmMove(front && !view.skipCollect
@@ -740,12 +758,14 @@ function help() {
 }
 $('#helpBtn').addEventListener('click', help);
 
-function startLocal(next) {
+function startLocal(next, preserveRoom = false) {
   driver?.es?.close();
-  try { sessionStorage.removeItem('gr-room'); } catch { /* private mode */ }
-  const localUrl = new URL(location.href);
-  localUrl.searchParams.delete('room');
-  history.replaceState(null, '', localUrl);
+  if (!preserveRoom) {
+    try { sessionStorage.removeItem('gr-room'); } catch { /* private mode */ }
+    const localUrl = new URL(location.href);
+    localUrl.searchParams.delete('room');
+    history.replaceState(null, '', localUrl);
+  }
   driver = next;
   view = null;
   sel = null;
@@ -758,8 +778,10 @@ function startLocal(next) {
   driver.emit();
 }
 function startTutorial() {
+  returnRoom = driver?.room || returnRoom;
   tutorial = true;
-  startLocal(makeSoloDriver(myName(), 1, { lesson: true }));
+  startLocal(makeSoloDriver(myName(), 1, { lesson: true }), !!returnRoom);
+  if (returnRoom) $('#homeBtn').textContent = 'Return to room';
 }
 
 function renderCoach(v) {
@@ -769,12 +791,16 @@ function renderCoach(v) {
   const count = v.players[0].pile.length;
   let cue = 'Practice day · 6 figures. Regular days start with 12.';
   if (v.day > 1) cue = 'Practice complete. You moved a figure, confirmed a collection, drew automatically and started a new day. Keep playing or start a fresh game.';
+  else if (confirmation) cue += ' Review the consequence, then choose Confirm or Cancel.';
   else if (v.current !== 0) cue += ' Citizen Bot now takes its turn. See each draw and collection in the Log.';
   else if (count === 0 && sel?.noble) cue += ' Choose distance 2, then Confirm to move Larry Ellison to the front.';
   else if (count === 0 && sel) cue += ' Choose Larry Ellison in the line.';
   else if (count === 0 && v.line[0]?.uid === 'n:duke') cue += ' Depose Larry Ellison for +3, then Confirm. The draw is automatic.';
   else if (count === 0) cue += ' The front card costs −1. Choose Posted Through It in your hand (2).';
-  else if (count === 1) cue += ' Larry joined your public pile and you drew a card. Choose Skip Action (S), then Depose Mark Zuckerberg for +4.';
+  else if (count === 1) cue += v.phase === 'action'
+    ? ' Larry joined your pile and you drew a card. Choose Skip Action (S).'
+    : ' Choose Depose Mark Zuckerberg for +4, then Confirm.';
+  else if (v.phase === 'action') cue += ' Choose Skip Action (S) and keep your tricks for later.';
   else cue += ' Depose Peter Thiel. His effect also collects the next Private Security card. Open your score to see how Private Security scores.';
   coach.replaceChildren(cue, btn(v.day > 1 ? 'Start a fresh game' : 'Skip tutorial', 'ghost', () => $('#homeBtn').click()));
 }
@@ -793,7 +819,11 @@ function coverFor(name, reveal) {
   $('#handoffTitle').textContent = `Pass the device to ${name}`;
   const button = $('#revealSeat');
   button.textContent = `I’m ${name} — show my hand`;
-  button.onclick = () => { $('#logBtn').hidden = false; reveal(); };
+  button.onclick = () => {
+    button.onclick = null;
+    $('#logBtn').hidden = false;
+    reveal();
+  };
   button.focus();
   window.scrollTo(0, 0);
 }
@@ -807,6 +837,7 @@ function cancelSelection() {
     if (sel?.effect === 'rearrange4') sel.order = [];
     if (returnTo?.isConnected) {
       renderControls(view);
+      renderCoach(view);
       if (returnTo.isConnected) returnTo.focus();
       else $('#controls button')?.focus();
       return;
@@ -858,6 +889,8 @@ async function joinRoom(code) {
 }
 
 function enterLobby(room) {
+  $('#homeBtn').textContent = 'Leave game';
+  returnRoom = null;
   tutorial = false;
   view = null;
   dayShown = 0;
@@ -914,6 +947,7 @@ $('#copyLinkBtn').addEventListener('click', async () => {
   $('#copyLinkBtn').textContent = 'Copied';
 });
 $('#homeBtn').addEventListener('click', () => {
+  if (returnRoom) { closeModal(); enterLobby(returnRoom); return; }
   try { sessionStorage.removeItem('gr-room'); } catch { /* private mode */ }
   if (driver?.es) driver.es.close();
   driver = null;
