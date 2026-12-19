@@ -6,7 +6,7 @@
 
 import {
   nobleOf, actionOf, nobleValue, scorePlayer,
-  checkPlay, playAction, endActionPhase, doCollect, resolveChoice,
+  lineAfterSpy, checkPlay, playAction, endActionPhase, doCollect, resolveChoice,
 } from './engine.js';
 
 function collectValue(state, idx) {
@@ -47,7 +47,7 @@ function leaderIdx(state, except) {
 // Generate plausible payloads for one hand card.
 function* candidates(state, idx, cardUid) {
   const def = actionOf(cardUid);
-  const line = state.line;
+  const line = lineAfterSpy(state.line);
   const others = state.players.map((_, i) => i).filter((i) => i !== idx);
   const leader = leaderIdx(state, idx);
   switch (def.kind) {
@@ -151,7 +151,10 @@ function choosePlay(state, idx) {
 function resolveBotChoice(state, idx) {
   const c = state.pendingChoice;
   const me = state.players[idx];
-  if (c.type === 'clown') {
+  if (c.type === 'interrupt') {
+    const play = !state.skipCollect && collectValue(state, state.current) >= 3;
+    resolveChoice(state, idx, { play });
+  } else if (c.type === 'clown') {
     resolveChoice(state, idx, { player: leaderIdx(state, idx) });
   } else if (c.type === 'discardAction') {
     const worst = [...me.hand].sort((a, b) => sideValue(state, idx, a, {}) - sideValue(state, idx, b, {}))[0];

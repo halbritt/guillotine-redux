@@ -238,3 +238,154 @@ test('an appeal puts the General or Captain back in line and summons a reinforce
     assert.deepEqual(s.players[1].pile, []);
   }
 });
+
+function withInterrupt(action, ids = ['king', 'duke', 'martyr', 'hero']) {
+  const s = createGame({ players: [{ name: 'Ada' }, { name: 'Bo' }, { name: 'Cy' }], seed: 41 });
+  forceLine(s, ids);
+  const interrupt = giveAction(s, 1, 'algorithm');
+  const uid = giveAction(s, 0, action);
+  return { s, interrupt, uid };
+}
+
+test('A5 pauses only after another player plays, hides the interrupt, and resumes on a private pass', () => {
+  const { s, interrupt, uid } = withInterrupt('buybacks');
+  playAction(s, 0, uid);
+  assert.equal(s.phase, 'resolving');
+  assert.equal(s.current, 0);
+  assert.equal(s.actionsLeft, 0);
+  assert.deepEqual(s.players[0].faceups, [uid]);
+  assert.deepEqual(viewFor(s, 1).pendingChoice, { type: 'interrupt', player: 1, yours: true });
+  for (const seat of [0, 2, null]) {
+    const v = viewFor(s, seat);
+    assert.deepEqual(v.pendingChoice, { type: 'waiting', player: null, yours: false });
+    assert.ok(!JSON.stringify(v).includes(interrupt));
+    assert.ok(!JSON.stringify(v).includes('Algorithm Update'));
+  }
+  const before = structuredClone(s);
+  assert.throws(() => resolveChoice(s, 0, { play: true }), /another player/);
+  assert.throws(() => resolveChoice(s, 2, { play: false }), /another player/);
+  assert.throws(() => resolveChoice(s, 1, { play: 'false' }), IllegalMove);
+  assert.throws(() => resolveChoice(s, 1, {}), IllegalMove);
+  assert.throws(() => endActionPhase(s, 0), /choice/);
+  assert.throws(() => doCollect(s, 0), /choice/);
+  assert.throws(() => playAction(s, 1, interrupt), /choice/);
+  assert.deepEqual(s, before);
+  resolveChoice(s, 1, { play: false });
+  assert.deepEqual(s.players, before.players);
+  assert.deepEqual(s.line, before.line);
+  assert.deepEqual(s.log, before.log, 'a pass must not identify the holder');
+  assert.equal(s.rng, before.rng);
+  assert.equal(s.phase, 'collect');
+  assert.equal(s.pendingChoice, null);
+  assert.equal(s.pendingResume, null);
+  assert.throws(() => resolveChoice(s, 1, { play: true }), /no choice/);
+  doCollect(s, 0);
+  assert.equal(s.current, 1);
+  assert.equal(s.actionsLeft, 1);
+  playAction(s, 1, interrupt);
+  assert.equal(s.phase, 'collect', 'own-turn Algorithm Update still works');
+});
+
+test('A5 and A9 allow an off-turn shuffle with a Judge at front, including Spy and bonus Action', () => {
+  const { s, interrupt, uid } = withInterrupt('redcarpet', ['duke', 'judge', 'martyr', 'spy', 'baron']);
+  playAction(s, 0, uid, { noble: 'n:duke' });
+  assert.equal(s.line[0], 'n:judge');
+  assert.equal(s.phase, 'resolving');
+  const order = [...s.line];
+  const rng = s.rng;
+  const before = s.players[1].hand.length;
+  resolveChoice(s, 1, { play: true });
+  assert.deepEqual([...s.line].sort(), order.sort());
+  assert.equal(s.rng, rng + s.line.length - 1);
+  assert.equal(s.phase, 'action');
+  assert.equal(s.actionsLeft, 1);
+  assert.equal(s.current, 0);
+  assert.equal(s.players[1].hand.length, before - 1);
+  assert.ok(!s.players[1].hand.includes(interrupt));
+  assert.equal(s.actionDiscard.filter(x => x === interrupt).length, 1);
+  assert.match(s.log.join(' '), /Bo.*Algorithm Update/);
+  endActionPhase(s, 0);
+  doCollect(s, 0);
+  assert.equal(s.current, 1);
+  assert.equal(s.actionsLeft, 1);
+});
+
+test('A5 moves the Spy before shuffling even when an Action brought him back up front', () => {
+  const { s, uid } = withInterrupt('crowd', ['king', 'duke', 'spy']);
+  playAction(s, 0, uid, { noble: 'n:spy' });
+  assert.equal(s.line[0], 'n:spy');
+  resolveChoice(s, 1, { play: true });
+  assert.match(s.log.join(' '), /Algorithm Update.*slips offshore/);
+});
+
+test('no A5 on skip, with one figure, or while anyone has Locked Replies, including a new lock', () => {
+  const skipped = withInterrupt('buybacks').s;
+  endActionPhase(skipped, 0);
+  assert.equal(skipped.pendingChoice, null);
+  const single = withInterrupt('buybacks', ['baron']);
+  playAction(single.s, 0, single.uid);
+  assert.equal(single.s.pendingChoice, null);
+  const { s, uid } = withInterrupt('locked');
+  playAction(s, 0, uid, { player: 2 });
+  assert.equal(s.pendingChoice, null);
+  playAction(s, 0, giveAction(s, 0, 'buybacks'));
+  assert.equal(s.phase, 'collect');
+  assert.equal(s.pendingChoice, null);
+  playAction(s, 0, giveAction(s, 0, 'community-note'), { player: 2, card: uid });
+  assert.equal(s.pendingChoice.type, 'interrupt', 'removing the lock permits the reaction');
+});
+
+test('a compulsory choice finishes before A5 and uses the hands left by the effect', () => {
+  const { s, uid } = withInterrupt('ipo');
+  playAction(s, 0, uid);
+  assert.equal(s.pendingChoice.type, 'peekAdd');
+  assert.equal(viewFor(s, 1).pendingChoice.options, undefined);
+  resolveChoice(s, 0, { noble: s.pendingChoice.options[0] });
+  assert.equal(s.pendingChoice.type, 'interrupt');
+  resolveChoice(s, 1, { play: false });
+  assert.equal(s.phase, 'collect');
+  const b = withInterrupt('board-confidence');
+  playAction(b.s, 0, b.uid, { player: 1 });
+  assert.equal(b.s.pendingChoice.type, 'peekDiscard');
+  assert.equal(viewFor(b.s, 2).pendingChoice.cards, undefined);
+  resolveChoice(b.s, 0, { card: b.interrupt });
+  assert.equal(b.s.phase, 'collect');
+  assert.equal(b.s.pendingChoice, null);
+  const c = withInterrupt('afteryou', ['innocent', 'baron', 'king']);
+  playAction(c.s, 0, c.uid, { player: 2 });
+  assert.deepEqual(c.s.pendingChoice, { type: 'discardAction', player: 2 });
+  resolveChoice(c.s, 2, { card: c.s.players[2].hand[0] });
+  assert.equal(c.s.pendingChoice.player, 1);
+  assert.equal(c.s.pendingChoice.type, 'interrupt');
+  resolveChoice(c.s, 1, { play: true });
+  assert.equal(c.s.phase, 'collect');
+  assert.equal(c.s.current, 0);
+});
+
+test('A5 never reopens a day that ended via After You, even with chained Thiel', () => {
+  const { s, uid } = withInterrupt('afteryou', ['fast', 'robespierre', 'king', 'baron']);
+  const handSize = s.players[0].hand.length;
+  playAction(s, 0, uid, { player: 2 });
+  assert.deepEqual(s.players[2].pile, ['n:fast', 'n:robespierre']);
+  assert.equal(s.pendingChoice, null);
+  assert.equal(s.players[0].hand.length, handSize, 'active player still draws');
+  assert.equal(s.day, 2);
+  assert.equal(s.current, 1);
+  assert.equal(s.players[0].pile.length, 0);
+  assert.ok(s.nobleDiscard.includes('n:king'));
+});
+
+test('bot can play or pass an interrupt and control always returns to the original seat', () => {
+  for (const [front, play] of [['king', true], ['martyr', false]]) {
+    const { s, uid, interrupt } = withInterrupt('buybacks', [front, 'duke', 'baron']);
+    s.players[1].type = 'bot';
+    playAction(s, 0, uid);
+    assert.equal(botStep(s, 2), false);
+    assert.equal(botStep(s, 1), true);
+    assert.equal(s.pendingChoice, null);
+    assert.equal(s.phase, 'collect');
+    assert.equal(s.current, 0);
+    assert.equal(s.actionDiscard.includes(interrupt), play);
+    assert.equal(s.players[1].hand.includes(interrupt), !play);
+  }
+});

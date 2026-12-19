@@ -295,6 +295,18 @@ export function doCollect(state, idx) {
 
 // ---------- action cards ----------
 
+function lineLocked(state) {
+  return state.players.some(p => hasFaceup(p, ['callous']));
+}
+
+// A5. There is one Algorithm Update in the deck. Look for it only after
+// the whole Action resolves, since its owner can change during that Action.
+function interruptSeat(state) {
+  if (state.line.length < 2 || lineLocked(state)) return -1;
+  return state.players.findIndex((p, i) =>
+    i !== state.current && p.hand.some(uid => actionDef(uid).id === 'algorithm'));
+}
+
 function resumePending(state) {
   const r = state.pendingResume;
   state.pendingResume = null;
@@ -306,17 +318,44 @@ function resumePending(state) {
     } else {
       finishTurn(state, r.idx);
     }
-  } else if (r.kind === 'afterAction') {
-    state.phase = state.actionsLeft > 0 ? 'action' : 'collect';
+    return;
   }
+  if (r.kind === 'afterAction') {
+    // After You can end the day itself, including through a chain.
+    if (state.dayEndingCollect) return finishTurn(state, r.idx);
+    const player = interruptSeat(state);
+    if (player >= 0) {
+      state.phase = 'resolving';
+      state.pendingChoice = { type: 'interrupt', player };
+      state.pendingResume = { kind: 'afterInterrupt', idx: r.idx };
+      return;
+    }
+  }
+  state.phase = state.actionsLeft > 0 ? 'action' : 'collect';
 }
 
 export function resolveChoice(state, idx, payload = {}) {
   const c = state.pendingChoice;
   if (!c) throw new IllegalMove('There is no choice to resolve.');
   if (idx !== c.player) throw new IllegalMove('This choice belongs to another player.');
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new IllegalMove('Choose a valid option.');
   const me = state.players[idx];
-  if (c.type === 'clown') {
+  if (c.type === 'interrupt') {
+    if (typeof payload.play !== 'boolean') throw new IllegalMove('Choose whether to play or pass.');
+    if (payload.play) {
+      // A9. Only Step 1 checks the Judge. This play spends neither the
+      // current player's bonus Action nor the responder's next Action.
+      if (interruptSeat(state) !== idx) throw new IllegalMove('The line cannot be shuffled now.');
+      const at = me.hand.findIndex(uid => actionDef(uid).id === 'algorithm');
+      state.actionDiscard.push(me.hand.splice(at, 1)[0]);
+      log(state, `${me.name} plays Algorithm Update out of turn.`);
+      spyJump(state);
+      state.line = shuffle(state, state.line);
+      log(state, `${nobleDef(state.line[0]).name} is now at the front.`);
+    }
+    // A pass is private. It must not reveal a card through the public log.
+    state.pendingChoice = null;
+  } else if (c.type === 'clown') {
     const t = payload.player;
     if (!Number.isInteger(t) || t === idx || !state.players[t]) {
       throw new IllegalMove('Choose another player to receive The Laid-Off Mascot.');
@@ -394,7 +433,7 @@ export function checkPlay(state, idx, cardUid, payload = {}) {
   const def = actionDef(cardUid);
   const judge = frontBlocksActions(state);
   if (judge) throw new IllegalMove(`${judge.name} (Unpopular Judge) is at the front — no Action cards may be played. Click Collect.`);
-  if (def.line && state.players.some((pl) => hasFaceup(pl, ['callous']))) {
+  if (def.line && lineLocked(state)) {
     throw new IllegalMove('Locked Replies is face-up on the table: while it stands, nobody may play cards that change the line. Non-line cards still work, or click Collect.');
   }
   const line = lineAfterSpy(state.line);
@@ -496,7 +535,6 @@ export function playAction(state, idx, cardUid, payload = {}) {
   log(state, `${me.name} plays ${def.name}.`);
   spyJump(state);
   state.pendingResume = { kind: 'afterAction', idx };
-  let medicine = false; // did an effect set pendingChoice?
   const move = (uid, delta) => {
     const at = state.line.indexOf(uid);
     if (at < 0) return;
@@ -568,7 +606,6 @@ export function playAction(state, idx, cardUid, payload = {}) {
     case 'peekAdd': {
       const options = state.nobleDeck.splice(0, Math.min(3, state.nobleDeck.length));
       state.pendingChoice = { type: 'peekAdd', player: idx, options };
-      medicine = true;
       break;
     }
     case 'takeDiscard': {
@@ -634,7 +671,6 @@ export function playAction(state, idx, cardUid, payload = {}) {
     }
     case 'peekDiscard':
       state.pendingChoice = { type: 'peekDiscard', player: idx, target: payload.player, remaining: Math.min(def.count, state.players[payload.player].hand.length) };
-      medicine = true;
       state.actionDiscard.push(cardUid);
       break;
     case 'forcedBreak':
@@ -664,9 +700,8 @@ export function playAction(state, idx, cardUid, payload = {}) {
   const persistentKinds = ['support', 'flat', 'indifferent', 'foreign', 'tough', 'callous'];
   const alreadyDiscarded = state.actionDiscard.includes(cardUid);
   if (!persistentKinds.includes(def.kind) && !alreadyDiscarded) state.actionDiscard.push(cardUid);
-  if (state.pendingChoice) medicine = true;
   bump(state);
-  if (!medicine) resumePending(state);
+  if (!state.pendingChoice) resumePending(state);
   else state.phase = 'resolving';
 }
 
@@ -708,7 +743,9 @@ export function viewFor(state, meIdx = null) {
     pendingChoice: null,
   };
   const c = state.pendingChoice;
-  if (c) {
+  if (c?.type === 'interrupt' && c.player !== meIdx) {
+    view.pendingChoice = { type: 'waiting', player: null, yours: false };
+  } else if (c) {
     view.pendingChoice = { type: c.type, player: c.player, yours: c.player === meIdx };
     if (c.player === meIdx && c.type === 'peekAdd') {
       view.pendingChoice.options = c.options.map((u) => cardView(u, 'noble'));
