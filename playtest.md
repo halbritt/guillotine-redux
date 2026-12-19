@@ -136,6 +136,28 @@ and enlarged cards. Phone hints also mention desktop controls. Long
 rows require horizontal scrolling. Use right-click or I on desktop
 and long-press on touch to inspect.
 
+The [round 3 rules review](critics-round3-rules.md) scored 9/10
+with no blockers. The reviewer reproduced the fixes for all five
+round 2 findings, checked all 50 distinct Actions, ran 400 full
+bot games and matched 3,009 visible collection forecasts in a
+separate 100-game run.
+
+The chief also ran all 14 original tests unchanged against this
+build. A local browser upgrade from the old release recovered from
+a missing room and created another. Two clients and a bot completed
+a game with a private interrupt and reloads on Days 2 and 3. Both
+clients showed the same shared win. A 390 px game on seed 1066
+finished tied at 24 points and the 14–10 figure count broke the tie.
+
+Remaining limits include chronological piles, only a reduced-motion
+control in Settings and duplicate online display names. On Node, the
+bare and versioned engine URLs load separate modules. Code using
+`instanceof IllegalMove` must import it from the same URL as the
+throwing function. The current bot does that, and the server handles
+move errors without a class check. The browser checks used Chromium
+with emulated touch. Physical devices, other browser engines, spoken
+screen-reader output and legal clearance remain unverified.
+
 ## First development cycle
 
 ## Direction (2026-12-18)
