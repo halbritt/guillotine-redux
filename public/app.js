@@ -259,13 +259,13 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
     const points = c.value ?? c.pts;
     const quote = c.value != null && view ? view.players[view.current] : null;
     const transfer = id === 'clown';
-    const effect = quote && c.color === 'grey' && quote.faceups.some(f => f.effect === 'indifferent')
-      ? 'Numb Public gives +1.' + (transfer ? ' Pass it to a rival.' : '')
+    const effect = quote && !transfer && c.color === 'grey' && quote.faceups.some(f => f.effect === 'indifferent')
+      ? 'Numb Public gives +1.'
       : c.fx;
     const total = quote ? (transfer ? 'Pass on' : signed(c.gain) + ' now') : '';
     const pointLabel = `${points} point${Math.abs(points) === 1 ? '' : 's'}`;
     const context = quote
-      ? (transfer ? 'The recipient must give this figure to a rival.'
+      ? (transfer ? 'The collector scores zero. Pass it to a rival whose pile determines its value.'
         : `For ${quote.name}, ${pointLabel} on this figure, ${signed(c.gain)} total change before triggers.`)
       : '';
     const linked = NOBLE_BY_ID[id].effect === 'pair' || NOBLE_BY_ID[id].pts === 'guards';
@@ -479,8 +479,7 @@ function render() {
       chip.prepend(btn(label, 'targetable target-player', () => {
         if (transfer) {
           const owner = v.players[v.you];
-          const remaining = owner.pile.filter(c => c.uid !== 'n:clown');
-          choose({ player: i }, `Give The Laid-Off Mascot to ${p.name}? ${scoreChange(p, { pile })} ${scoreChange(owner, { pile: remaining })}`);
+          choose({ player: i }, `Give The Laid-Off Mascot to ${p.name}? ${scoreChange(p, { pile })} ${owner.name} stays at ${owner.score}.`);
         } else playSel({ player: i });
       }));
     }

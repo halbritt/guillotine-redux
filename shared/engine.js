@@ -199,6 +199,13 @@ export function enteredLine(state, uid) {
 function collectInto(state, idx, uid) {
   const p = state.players[idx];
   const d = nobleDef(uid);
+  // A forced transfer belongs to the open choice until a rival is named.
+  // Even a snapshot mid-decision must leave the chooser's score unchanged.
+  if (d.effect === 'clown') {
+    state.pendingChoice = { type: 'clown', player: idx, uid };
+    log(state, `${p.name} deposes ${d.name} and must pass it to a rival.`);
+    return;
+  }
   const previous = scorePile(p).total;
   p.pile.push(uid);
   p.lastCollected = uid;
@@ -228,9 +235,6 @@ function collectInto(state, idx, uid) {
         log(state, `${p.name} also takes ${nobleDef(nu).name} from the deck.`);
         collectInto(state, idx, nu);
       }
-      break;
-    case 'clown':
-      state.pendingChoice = { type: 'clown', player: idx, uid };
       break;
     case 'discardAction':
       if (p.hand.length) state.pendingChoice = { type: 'discardAction', player: idx };
@@ -422,9 +426,11 @@ export function resolveChoice(state, idx, payload = {}) {
     if (!Number.isInteger(t) || t === idx || !state.players[t]) {
       throw new IllegalMove('Choose another player to receive The Laid-Off Mascot.');
     }
-    me.pile = me.pile.filter((u) => u !== c.uid);
-    state.players[t].pile.push(c.uid);
-    log(state, `${me.name} hands The Laid-Off Mascot to ${state.players[t].name}. Nobody laughs.`);
+    const rival = state.players[t];
+    const before = scorePile(rival).total;
+    rival.pile.push(c.uid);
+    const change = scorePile(rival).total - before;
+    log(state, `${me.name} hands The Laid-Off Mascot to ${rival.name} (${change > 0 ? '+' : ''}${change} pts). Nobody laughs.`);
     state.pendingChoice = null;
   } else if (c.type === 'discardAction') {
     const at = me.hand.indexOf(payload.card);
@@ -513,6 +519,8 @@ export function checkPlay(state, idx, cardUid, payload = {}) {
       if (def.mode === 'exact') {
         if (dist !== undefined && dist !== def.dist) throw new IllegalMove(`${def.name} moves exactly ${def.dist}.`);
         if (max < def.dist) throw new IllegalMove(`${d.name} cannot move exactly ${def.dist} — only ${max} place(s) available.`);
+      } else if (!max) {
+        throw new IllegalMove(`${d.name} is already at the ${def.kind === 'moveF' ? 'front' : 'back'}.`);
       } else if (!Number.isInteger(dist) || dist < 1 || dist > Math.min(def.dist, max)) {
         throw new IllegalMove(`Choose a distance of 1–${Math.min(def.dist, max)} for ${d.name}.`);
       }
@@ -787,6 +795,9 @@ export function viewFor(state, meIdx = null) {
   // One face's marginal value, including changes to other cards in the
   // pile. Never simulate a draw or reveal the next hidden deck card.
   function quoteFigure(uid) {
+    if (nobleDef(uid).effect === 'clown') {
+      return { ...cardView(uid, 'noble'), value: nobleDef(uid).pts, gain: 0 };
+    }
     const projected = scorePile({ ...active, pile: [...active.pile, uid] });
     // Keep the printed label for old clients. The new face also quotes
     // its own prospective value, separately from the whole pile delta.

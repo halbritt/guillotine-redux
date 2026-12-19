@@ -178,14 +178,20 @@ try {
     await key('4');
     await key('Enter');
     await confirm();
+    const mascot = '#line [data-card="n:clown"]';
+    assert.equal(await loc(mascot + ' .pts.neg').textContent(), '-2');
+    assert.equal(await loc(mascot + ' .valuation').textContent(), 'Pass on');
+    assert.match(await loc(mascot).getAttribute('aria-label'), /collector scores zero/);
+    assert.doesNotMatch(await loc(mascot).getAttribute('aria-label'), /Numb Public/);
     await click('#controls .primary');
-    await consequence(/Mascot.*rival/);
+    await consequence(/Mascot.*rival.*Ada goes from 0 to 0/);
     await confirm();
-    assert.equal(await loc('.you [data-card="n:clown"] .pts').textContent(), '1');
+    assert.equal(await loc('.you .p-score').textContent(), '0');
+    assert.equal(await page.locator('.you [data-card="n:clown"]').count(), 0);
     assert.doesNotMatch(await loc('#choice').textContent(), /−2/);
     assert.match(await loc('.target-player').textContent(), /-2/);
     await key('Enter');
-    await consequence(/0 to -2.*Ada goes from 1 to 0/);
+    await consequence(/0 to -2.*Ada stays at 0/);
     await cancel();
 
     await start(794, true);

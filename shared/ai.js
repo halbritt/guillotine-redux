@@ -40,7 +40,7 @@ function collectValue(state, idx) {
     const uid = state.line[at++];
     left -= 1;
     if (nobleOf(uid).effect === 'collectNext') left += 1;
-    pile.push(uid);
+    if (nobleOf(uid).effect !== 'clown') pile.push(uid);
     if (nobleOf(uid).effect === 'endDay') break;
   }
   const projected = { players: [{ ...player, pile }] };

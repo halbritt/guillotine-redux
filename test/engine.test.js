@@ -192,6 +192,17 @@ test('movement preview, preflight, reorder and play all use the same post-Spy li
   assert.equal(s.log.filter(x => x.includes('slips offshore')).length, 1);
 });
 
+test('up-to moves with no space name the actual front or back after the Spy moves', () => {
+  const s = two(12);
+  forceLine(s, ['spy', 'king', 'duke']);
+  const forward = giveAction(s, 0, 'posted');
+  const backward = giveAction(s, 0, 'wellness');
+  const before = structuredClone(s);
+  assert.throws(() => playAction(s, 0, forward, { noble: 'n:king', dist: 1 }), /already at the front/);
+  assert.throws(() => playAction(s, 0, backward, { noble: 'n:spy', dist: 1 }), /already at the back/);
+  assert.deepEqual(s, before);
+});
+
 test('the Judge checks the play, and cannot retroactively cancel it when the Spy jumps', () => {
   const s = two(12);
   forceLine(s, ['judge2', 'spy', 'duke']);
@@ -554,6 +565,7 @@ test('bot turns make progress and conserve both decks across 2–5 seats', () =>
         assert.equal(botStep(s, who), true, info);
         assert.ok(s.version > version, info);
         const figures = [...s.nobleDeck, ...s.nobleDiscard, ...s.line, ...(s.pendingChoice?.options || [])];
+        if (s.pendingChoice?.type === 'clown') figures.push(s.pendingChoice.uid);
         const actions = [...s.actionDeck, ...s.actionDiscard];
         for (const p of s.players) {
           figures.push(...p.pile);
@@ -609,6 +621,35 @@ test('preview does not reveal the top deck card. An indirect Thiel still trigger
   doCollect(s, 0);
   assert.deepEqual(s.players[0].pile, ['n:rival', 'n:fast', 'n:duke']);
   assert.deepEqual(s.line, ['n:king']);
+});
+
+test('the Mascot never credits or penalizes the chooser, even in the middle of a transfer', () => {
+  for (const numb of [false, true]) {
+    const s = two(22);
+    forceLine(s, ['clown', 'hero']);
+    setPile(s, 0, ['tragic']);
+    setFaceup(s, numb ? 0 : 1, 'numb');
+    s.current = 0;
+    const before = scorePlayer(s, 0).total;
+    const after = numb ? -2 : 1;
+    for (const i of [0, 1]) {
+      const v = viewFor(s, i);
+      assert.equal(v.line[0].value, -2);
+      assert.equal(v.line[0].gain, 0);
+      assert.equal(previewCollection(v).gain, 0);
+    }
+    endActionPhase(s, 0);
+    doCollect(s, 0);
+    assert.equal(s.pendingChoice.type, 'clown');
+    assert.equal(scorePlayer(s, 0).total, before);
+    assert.deepEqual(viewFor(s, 1).players[0].pile.map(c => c.uid), ['n:tragic']);
+    assert.match(s.log.at(-1), /Mascot.*rival/);
+    assert.doesNotMatch(s.log.at(-1), /pts/);
+    assert.throws(() => resolveChoice(s, 0, { player: 0 }), IllegalMove);
+    resolveChoice(s, 0, { player: 1 });
+    assert.deepEqual(viewFor(s, 0).players.map(p => p.score), [before, after]);
+    assert.ok(s.log.some(entry => entry.includes('Mascot to Bo') && entry.includes(after > 0 ? '+1' : '-2')));
+  }
 });
 
 test('Mascot goes to a rival, and Lobbying Retreat previews no collection', () => {
