@@ -596,7 +596,7 @@ export function createServer() {
 }
 
 const isMain = process.argv[1]
-  && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+  && import.meta.url === pathToFileURL(fs.realpathSync(path.resolve(process.argv[1]))).href;
 
 if (isMain) {
   const port = Number.parseInt(process.env.PORT || '8884', 10) || 8884;
