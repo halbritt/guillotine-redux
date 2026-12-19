@@ -167,7 +167,12 @@ try {
     assert.equal(await page.locator('#choice .portrait').count(), 3);
     await key('Enter');
     await confirm();
-    assert.equal(await loc('#choice').isVisible(), false);
+    // In this deal the bot gets a private reply after the IPO pick.
+    // The arrivals disappear immediately, the bot can take its time.
+    assert.equal(await page.locator('#choice .portrait').count(), 0);
+    await loc('#choice').waitFor({ state: 'hidden' });
+    assert.equal(await loc(whistle + ' .pts').textContent(), '-1');
+    await loc('#controls .primary').waitFor();
 
     await start(2021);
     await key('4');
