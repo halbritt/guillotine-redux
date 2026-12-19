@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Publish a clean-HEAD release of halbritt/guillotine-redux to
+# ~/.local/share/guillotine-redux/current (atomic symlink swap).
+# Mirrors the mtc180 build-site pattern; this app ships source, not a dist.
+set -Eeuo pipefail
+repo=${1:-/home/halbritt/git/guillotine-redux}
+state=/home/halbritt/.local/share/guillotine-redux
+mkdir -p "$state/releases" "$HOME/.cache"
+exec 9>"$state/build.lock"
+flock --nonblock 9
+[[ -z "$(git -C "$repo" status --porcelain -- . ':(exclude).claude' ':(exclude).envrc' ':(exclude).gemini' ':(exclude).mcp.json')" ]] || { echo 'Source checkout must be clean' >&2; exit 1; }
+revision=$(git -C "$repo" rev-parse HEAD)
+candidate=$(mktemp -d "$HOME/.cache/guillotine-build.XXXXXX")
+trap 'rm -rf -- "$candidate"' EXIT
+git -C "$repo" archive "$revision" | tar -x -C "$candidate"
+cd "$candidate"
+npm test
+printf '%s\n' "$revision" > "$candidate/source-revision.txt"
+release=$state/releases/$revision
+if [[ -e "$release" ]]; then
+  echo "Release already built: $release" >&2
+else
+  stage=$(mktemp -d "$state/releases/.stage.XXXXXX")
+  cp -a "$candidate/." "$stage/"
+  mv -T "$stage" "$release"
+fi
+if [[ -L "$state/current" ]]; then
+  ln -sfn "$(readlink "$state/current")" "$state/previous"
+fi
+ln -sfn "$release" "$state/current.new"
+mv -Tf "$state/current.new" "$state/current"
+echo "Published guillotine-redux revision $revision"

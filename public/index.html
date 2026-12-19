@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guillotine Redux — depose the oligarchs</title>
+<meta name="description" content="A darkly comic card game of deposing cartoon billionaire oligarchs and their puppets. No gore.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2317130c'/><path d='M8 28V6h2v22zM22 28V6h2v22zM8 6h16v2H8zM9 10l14 4-14 4z' fill='%23c9a227'/></svg>">
+</head>
+<body>
+<header class="top">
+  <span class="logo">Guillotine <span class="accent">Redux</span></span>
+  <span class="tagline">the oligarchs have formed an orderly line</span>
+  <span class="spacer"></span>
+  <button class="btn ghost" id="helpBtn" type="button">How to play</button>
+  <button class="btn ghost" id="homeBtn" type="button" hidden>Leave game</button>
+</header>
+
+<main>
+  <section class="screen" id="screen-home">
+    <div class="hero">
+      <h1>Heads will roll.<br>Figuratively. Legally.</h1>
+      <p class="lede">Paris, 1789, had the right queue management.
+        Redux lines up today's tech billionaires, media priests, political
+        puppets and finance bros before a very public Tribunal. On your turn,
+        play one dirty trick to rearrange the line — then depose whoever is
+        at the front. Most points after three days wins. The crowd boos if
+        you depose one of The People, so mind the grey cards.</p>
+      <p class="note">A darkly comic game about deposing cartoon oligarchs; no
+        gore. Unofficial fan adaptation of Guillotine (WotC, 1998) — names,
+        art and text here are satire.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Take your seat, executioner</h2>
+      <div class="field">
+        <label for="nameInput">Your name</label>
+        <input id="nameInput" maxlength="24" autocomplete="nickname" placeholder="Citoyen …">
+      </div>
+    </div>
+
+    <div class="mode-cards">
+      <div class="mode-card">
+        <div class="mode-title">Solo vs the bots</div>
+        <p class="mode-desc">Practice your depositions against 1–4 rival liquidators who never read your hand.</p>
+        <div class="field">
+          <label for="botCount">Bots</label>
+          <select id="botCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+        </div>
+        <button class="btn primary big mode-cta" id="soloBtn" type="button">Play solo</button>
+      </div>
+      <div class="mode-card">
+        <div class="mode-title">Online with friends</div>
+        <p class="mode-desc">Create a room, share the link, and take-that your way across the internet. Add bots to fill the scaffold.</p>
+        <button class="btn primary big mode-cta" id="createBtn" type="button">Create room</button>
+        <div class="field-row">
+          <input id="joinCode" maxlength="4" placeholder="CODE" aria-label="Room code">
+          <button class="btn mode-cta" id="joinBtn" type="button">Join</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-lobby" hidden>
+    <div class="panel">
+      <h2>Room</h2>
+      <div class="room-code" id="roomCode">····</div>
+      <div class="field share-link">
+        <label for="shareLink">Share this link</label>
+        <div class="field-row">
+          <input id="shareLink" readonly>
+          <button class="btn" id="copyLinkBtn" type="button">Copy</button>
+        </div>
+      </div>
+      <h3>Executioners present</h3>
+      <ul class="member-list" id="memberList"></ul>
+      <div id="hostControls" hidden>
+        <div class="field">
+          <label for="roomBots">Fill with bots</label>
+          <select id="roomBots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        </div>
+        <button class="btn primary big" id="startBtn" type="button">Start the Tribunal</button>
+      </div>
+      <p class="waiting" id="lobbyWaiting">Waiting for the host to start…</p>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game" hidden>
+    <div class="players-bar" id="players"></div>
+    <div class="hint-bar"><span class="hint" id="hint">…</span><div class="hint-sub" id="hintSub"></div></div>
+    <div class="board">
+      <div class="line-meta" id="lineMeta"></div>
+      <div class="line-wrap">
+        <div class="line" id="line"></div>
+        <div class="guillotine" id="guillotine" aria-hidden="true">
+          <svg viewBox="0 0 80 110" width="72" height="99">
+            <rect x="10" y="6" width="7" height="98" fill="#2b2113"/>
+            <rect x="63" y="6" width="7" height="98" fill="#2b2113"/>
+            <rect x="6" y="2" width="68" height="7" fill="#c9a227"/>
+            <path class="blade" d="M17 14 L63 26 L63 38 L17 26 Z" fill="#d8d8dc" stroke="#777"/>
+            <polyline points="14,86 28,80 40,88 52,76 66,92" fill="none" stroke="#b91c1c" stroke-width="3"/>
+          </svg>
+          <div class="g-label">the Tribunal</div>
+        </div>
+      </div>
+      <div class="choice-bar" id="choice" hidden></div>
+      <div class="controls" id="controls"></div>
+      <div class="hand-wrap"><h3>Your dirty tricks</h3><div class="hand" id="hand"></div></div>
+    </div>
+    <aside class="side">
+      <h3>Proceedings</h3>
+      <ol class="log" id="log"></ol>
+    </aside>
+  </section>
+</main>
+
+<footer class="note">
+  Guillotine Redux — an unofficial satire. Not affiliated with Wizards of the
+  Coast, Hasbro, or any billionaire. Depose responsibly.
+</footer>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" hidden>
+  <div class="modal-card">
+    <button class="btn ghost modal-close" id="modalClose" type="button" aria-label="Close">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="alert" hidden></div>
+<div class="visually-hidden" id="srLive" aria-live="polite"></div>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>

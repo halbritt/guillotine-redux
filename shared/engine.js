@@ -1,0 +1,717 @@
+// Guillotine Redux game engine. Pure, platform-free, JSON-serializable state.
+// Runs in the browser (solo) and on the server (online rooms).
+// Line convention: line[0] is the FRONT (next to be deposed).
+// Rules baseline + Redux rulings: direction-ux.md §1/§9, direction-art.md.
+
+import { NOBLES, ACTIONS, NOBLE_BY_ID, ACTION_BY_ID } from './cards.js';
+
+export class IllegalMove extends Error {}
+
+// Deterministic RNG from (seed, counter) so state stays serializable.
+function rand(state) {
+  state.rng += 1;
+  let t = (state.seed + state.rng * 0x6d2b79f5) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+export function shuffle(state, arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand(state) * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const nobleDef = (uid) => NOBLE_BY_ID[uid.slice(2)];
+const actionDef = (uid) => ACTION_BY_ID[uid.slice(2, uid.indexOf('#'))];
+export const nobleOf = nobleDef;
+export const actionOf = actionDef;
+
+function buildDecks(state) {
+  const nobles = shuffle(state, NOBLES.map((c) => 'n:' + c.id));
+  const acts = [];
+  for (const a of ACTIONS) {
+    for (let i = 0; i < (a.copies || 1); i++) acts.push(`a:${a.id}#${i}`);
+  }
+  return { nobles, acts: shuffle(state, acts) };
+}
+
+export function createGame({ players, seed = 1 }) {
+  if (!Array.isArray(players) || players.length < 2 || players.length > 5) {
+    throw new IllegalMove('Guillotine needs 2–5 players.');
+  }
+  const state = {
+    seed: seed >>> 0, rng: 0, version: 0, day: 1,
+    nobleDeck: [], actionDeck: [], actionDiscard: [], nobleDiscard: [],
+    line: [], current: 0, phase: 'action',
+    actionsLeft: 1, extraCollects: 0, skipCollect: false,
+    endDayAfterTurn: false, dayEndingCollect: false,
+    pendingChoice: null, pendingResume: null, winners: null,
+    players: players.map((p) => ({
+      id: p.id, name: p.name, type: p.type || 'human',
+      hand: [], pile: [], faceups: [], skipAction: false, lastCollected: null,
+    })),
+    log: [],
+  };
+  const decks = buildDecks(state);
+  state.nobleDeck = decks.nobles;
+  state.actionDeck = decks.acts;
+  for (const p of state.players) {
+    for (let i = 0; i < 5; i++) drawAction(state, p, false);
+  }
+  state.line = state.nobleDeck.splice(0, 12);
+  state.current = Math.floor(rand(state) * state.players.length); // A3: random Day 1 opener
+  for (const uid of [...state.line]) enteredLine(state, uid);
+  log(state, `Day 1. Twelve figures join the line. ${state.players[state.current].name} begins.`);
+  startTurnChecks(state);
+  return state;
+}
+
+function log(state, msg) {
+  state.log.push(msg);
+  if (state.log.length > 300) state.log.splice(0, state.log.length - 300);
+}
+function bump(state) { state.version += 1; }
+
+export function drawAction(state, player, announce = true) {
+  if (!state.actionDeck.length) {
+    if (!state.actionDiscard.length) return null;
+    state.actionDeck = shuffle(state, state.actionDiscard);
+    state.actionDiscard = [];
+    log(state, 'The Action discard pile is shuffled back in.');
+  }
+  const uid = state.actionDeck.pop();
+  player.hand.push(uid);
+  return uid;
+}
+
+function frontBlocksActions(state) {
+  const f = state.line[0];
+  return f && nobleDef(f).effect === 'blockFront' ? nobleDef(f) : null;
+}
+function hasFaceup(player, kinds) {
+  return player.faceups.some((u) => kinds.includes(actionDef(u).kind));
+}
+
+// Value of one noble within a pile (for scoring + AI estimates).
+export function nobleValue(uid, pile) {
+  const d = nobleDef(uid);
+  if (d.pts === 'guards') return pile.filter((u) => nobleDef(u).pts === 'guards').length;
+  if (d.pts === 'tragic') return -pile.filter((u) => nobleDef(u).color === 'grey').length;
+  let v = d.pts;
+  if (d.effect === 'pair') {
+    const other = d.id === 'count' ? 'countess' : 'count';
+    if (pile.some((u) => u === 'n:' + other)) v += 2;
+  }
+  return v;
+}
+
+export function scorePlayer(state, idx) {
+  const p = state.players[idx];
+  const rows = [];
+  let total = 0;
+  const indifferent = hasFaceup(p, ['indifferent']);
+  for (const uid of p.pile) {
+    const d = nobleDef(uid);
+    let v = nobleValue(uid, p.pile);
+    if (indifferent && d.color === 'grey') v = 1; // Redux ruling A11
+    rows.push({ label: d.name, value: v });
+    total += v;
+  }
+  for (const uid of p.faceups) {
+    const d = actionDef(uid);
+    if (d.kind === 'support') {
+      const n = p.pile.filter((u) => nobleDef(u).color === d.color).length;
+      rows.push({ label: `${d.name} (${n} ${d.color})`, value: n });
+      total += n;
+    } else if (d.kind === 'flat') {
+      rows.push({ label: d.name, value: d.n });
+      total += d.n;
+    } else if (d.kind === 'tough') {
+      rows.push({ label: d.name, value: -2 });
+      total -= 2;
+    }
+  }
+  return { total, rows };
+}
+
+// ---------- collection & turn flow ----------
+
+// General / Captain of the Guard: when they ENTER the line, a reinforcement
+// joins the back (direction-ux §1.5). Chains if the reinforcement is one too.
+export function enteredLine(state, uid) {
+  if (nobleDef(uid).effect !== 'addNobleBack' || !state.nobleDeck.length) return;
+  const nu = state.nobleDeck.shift();
+  state.line.push(nu);
+  log(state, `${nobleDef(nu).name} is summoned to the back of the line.`);
+  enteredLine(state, nu);
+}
+
+// Put a noble into a player's pile, applying on-collect effects.
+// May set pendingChoice (clown / innocent) and pause the resume chain.
+function collectInto(state, idx, uid) {
+  const p = state.players[idx];
+  const d = nobleDef(uid);
+  p.pile.push(uid);
+  p.lastCollected = uid;
+  log(state, `${p.name} deposes ${d.name} (${d.color === 'grey' ? 'the crowd boos' : displayPts(uid, p.pile) + ' pts'}).`);
+  if (d.color === 'purple' && hasFaceup(p, ['foreign'])) {
+    drawAction(state, p);
+    log(state, `${p.name} draws a card (Offshore Support).`);
+  }
+  switch (d.effect) {
+    case 'drawAction':
+      drawAction(state, p);
+      log(state, `${p.name} draws an extra Action card.`);
+      break;
+    case 'collectNext':
+      if (state.line.length && !state.dayEndingCollect) {
+        const nu = state.line.shift();
+        log(state, `${d.name} moves fast: ${nobleDef(nu).name} is deposed too.`);
+        collectInto(state, idx, nu);
+      }
+      break;
+    case 'endDay':
+      state.dayEndingCollect = true;
+      log(state, `Deposing ${d.name} ends the day after this turn.`);
+      break;
+    case 'collectDeckTop':
+      if (state.nobleDeck.length) {
+        const nu = state.nobleDeck.shift();
+        log(state, `${p.name} also takes ${nobleDef(nu).name} from the deck.`);
+        collectInto(state, idx, nu);
+      }
+      break;
+    case 'clown':
+      state.pendingChoice = { type: 'clown', player: idx, uid };
+      break;
+    case 'discardAction':
+      if (p.hand.length) state.pendingChoice = { type: 'discardAction', player: idx };
+      break;
+    default:
+      break;
+  }
+}
+
+export function displayPts(uid, pile = [uid]) {
+  const d = nobleDef(uid);
+  if (d.pts === 'guards') return '★';
+  if (d.pts === 'tragic') return '−?';
+  return nobleValue(uid, pile);
+}
+
+function doCollectFronts(state, idx) {
+  let remaining = 1 + state.extraCollects;
+  while (remaining > 0 && state.line.length && !state.pendingChoice && !state.dayEndingCollect) {
+    const uid = state.line.shift();
+    remaining -= 1;
+    collectInto(state, idx, uid);
+    if (state.pendingChoice) {
+      state.pendingResume = { kind: 'collectMore', idx, remaining };
+      return;
+    }
+  }
+  finishTurn(state, idx);
+}
+
+function finishTurn(state, idx) {
+  const p = state.players[idx];
+  drawAction(state, p);
+  const dayEnds = state.endDayAfterTurn || state.dayEndingCollect;
+  state.endDayAfterTurn = false;
+  state.dayEndingCollect = false;
+  state.extraCollects = 0;
+  state.skipCollect = false;
+  if (dayEnds) {
+    if (state.line.length) {
+      log(state, 'The rest of the line is spirited away. The day ends.');
+      state.nobleDiscard.push(...state.line);
+      state.line = [];
+    }
+  }
+  state.current = (idx + 1) % state.players.length;
+  if (!state.line.length) {
+    if (state.day >= 3 || !state.nobleDeck.length) return gameOver(state);
+    state.day += 1;
+    const n = Math.min(12, state.nobleDeck.length);
+    state.line = state.nobleDeck.splice(0, n);
+    for (const uid of [...state.line]) enteredLine(state, uid);
+    log(state, `Day ${state.day}. ${n} fresh figures join the line.`);
+  }
+  state.phase = 'action';
+  state.actionsLeft = 1;
+  startTurnChecks(state);
+  bump(state);
+}
+
+function startTurnChecks(state) {
+  const p = state.players[state.current];
+  if (p.skipAction) {
+    p.skipAction = false;
+    state.actionsLeft = 0;
+    log(state, `${p.name} is embargoed and may not play an Action card.`);
+  }
+}
+
+function gameOver(state) {
+  state.phase = 'gameover';
+  const scores = state.players.map((p, i) => ({ i, name: p.name, ...scorePlayer(state, i) }));
+  const best = Math.max(...scores.map((s) => s.total));
+  // Tie-break: most nobles (Avalon Hill G3180 ruling, direction-ux A2).
+  const tied = scores.filter((s) => s.total === best);
+  const most = Math.max(...tied.map((s) => state.players[s.i].pile.length));
+  state.winners = tied.filter((s) => state.players[s.i].pile.length === most).map((s) => s.i);
+  log(state, `Game over. ${state.winners.map((i) => state.players[i].name).join(' & ')} win(s) with ${best} points.`);
+  bump(state);
+}
+
+// Public turn verbs -------------------------------------------------------
+
+function assertTurn(state, idx, phase = null) {
+  if (state.phase === 'gameover') throw new IllegalMove('The game is over.');
+  if (state.pendingChoice) throw new IllegalMove('A choice must be resolved first.');
+  if (idx !== state.current) throw new IllegalMove('It is not your turn.');
+  if (phase && state.phase !== phase) throw new IllegalMove(`You cannot do that in the ${state.phase} step.`);
+}
+
+export function endActionPhase(state, idx) {
+  assertTurn(state, idx, 'action');
+  state.phase = 'collect';
+  bump(state);
+}
+
+export function doCollect(state, idx) {
+  assertTurn(state, idx, 'collect');
+  state.phase = 'resolving';
+  if (state.skipCollect || !state.line.length) {
+    if (state.skipCollect) log(state, `${state.players[idx].name} deposes nobody this turn.`);
+    finishTurn(state, idx);
+  } else {
+    doCollectFronts(state, idx);
+  }
+  bump(state);
+}
+
+// ---------- action cards ----------
+
+function resumePending(state) {
+  const r = state.pendingResume;
+  state.pendingResume = null;
+  if (!r) return;
+  if (r.kind === 'collectMore') {
+    if (r.remaining > 0 && state.line.length) {
+      state.extraCollects = r.remaining - 1;
+      doCollectFronts(state, r.idx);
+    } else {
+      finishTurn(state, r.idx);
+    }
+  } else if (r.kind === 'afterAction') {
+    state.phase = state.actionsLeft > 0 ? 'action' : 'collect';
+  }
+}
+
+export function resolveChoice(state, idx, payload = {}) {
+  const c = state.pendingChoice;
+  if (!c) throw new IllegalMove('There is no choice to resolve.');
+  if (idx !== c.player) throw new IllegalMove('This choice belongs to another player.');
+  const me = state.players[idx];
+  if (c.type === 'clown') {
+    const t = payload.player;
+    if (!Number.isInteger(t) || t === idx || !state.players[t]) {
+      throw new IllegalMove('Choose another player to receive The Laid-Off Mascot.');
+    }
+    me.pile = me.pile.filter((u) => u !== c.uid);
+    state.players[t].pile.push(c.uid);
+    log(state, `${me.name} hands The Laid-Off Mascot to ${state.players[t].name}. Nobody laughs.`);
+    state.pendingChoice = null;
+  } else if (c.type === 'discardAction') {
+    const at = me.hand.indexOf(payload.card);
+    if (at < 0) throw new IllegalMove('Choose an Action card from your hand to discard.');
+    state.actionDiscard.push(me.hand.splice(at, 1)[0]);
+    log(state, `${me.name} discards an Action card to the paperwork.`);
+    state.pendingChoice = null;
+  } else if (c.type === 'peekAdd') {
+    if (!c.options.includes(payload.noble)) throw new IllegalMove('Choose one of the revealed figures.');
+    state.line.push(payload.noble);
+    enteredLine(state, payload.noble);
+    for (const u of c.options) if (u !== payload.noble) state.nobleDiscard.push(u);
+    log(state, `${nobleDef(payload.noble).name} arrives fashionably late at the back.`);
+    state.pendingChoice = null;
+  } else if (c.type === 'peekDiscard') {
+    const tp = state.players[c.target];
+    const at = tp.hand.indexOf(payload.card);
+    if (at < 0) throw new IllegalMove('Choose a card from that hand to remove.');
+    const gone = tp.hand.splice(at, 1)[0];
+    state.actionDiscard.push(gone);
+    log(state, `${me.name} removes ${actionDef(gone).name} from ${tp.name}'s hand.`);
+    c.remaining -= 1;
+    if (c.remaining <= 0 || !tp.hand.length) state.pendingChoice = null;
+  } else {
+    throw new IllegalMove('Unknown choice.');
+  }
+  bump(state);
+  if (!state.pendingChoice) resumePending(state);
+}
+
+function spyJump(state) {
+  const at = state.line.findIndex((u) => nobleDef(u).effect === 'spy');
+  if (at >= 0 && at < state.line.length - 1) {
+    const [uid] = state.line.splice(at, 1);
+    state.line.push(uid);
+    log(state, 'Erik Prince slips offshore to the back of the line.');
+  }
+}
+
+function nobleIndex(state, uid) {
+  const at = state.line.indexOf(uid);
+  if (at < 0) throw new IllegalMove('That figure is not in the line.');
+  return at;
+}
+function targetPlayer(state, idx, payload, { notSelf = true } = {}) {
+  const t = payload.player;
+  if (!Number.isInteger(t) || !state.players[t] || (notSelf && t === idx)) {
+    throw new IllegalMove('Choose another player.');
+  }
+  return t;
+}
+
+// Pre-flight legality. Returns the action definition; throws with a
+// cause-naming message (used verbatim as the client failure hint).
+export function checkPlay(state, idx, cardUid, payload = {}) {
+  assertTurn(state, idx, 'action');
+  const p = state.players[idx];
+  if (!p.hand.includes(cardUid)) throw new IllegalMove('That card is not in your hand.');
+  if (state.actionsLeft <= 0) throw new IllegalMove('No Action card this turn — click Collect.');
+  const def = actionDef(cardUid);
+  const judge = frontBlocksActions(state);
+  if (judge) throw new IllegalMove(`${judge.name} (Unpopular Judge) is at the front — no Action cards may be played. Click Collect.`);
+  if (def.line && state.players.some((pl) => hasFaceup(pl, ['callous']))) {
+    throw new IllegalMove('Locked Replies is face-up on the table: while it stands, nobody may play cards that change the line. Non-line cards still work, or click Collect.');
+  }
+  const lineLen = state.line.length;
+  switch (def.kind) {
+    case 'moveF': case 'moveB': {
+      const at = nobleIndex(state, payload.noble);
+      const d = nobleDef(payload.noble);
+      if (def.color && d.color !== def.color) throw new IllegalMove(`${def.name} only moves ${def.color} figures; ${d.name} is ${d.color}.`);
+      const max = def.kind === 'moveF' ? at : lineLen - 1 - at;
+      const dist = payload.dist;
+      if (def.mode === 'exact') {
+        if (dist !== undefined && dist !== def.dist) throw new IllegalMove(`${def.name} moves exactly ${def.dist}.`);
+        if (max < def.dist) throw new IllegalMove(`${d.name} cannot move exactly ${def.dist} — only ${max} place(s) available.`);
+      } else if (!Number.isInteger(dist) || dist < 1 || dist > Math.min(def.dist, max)) {
+        throw new IllegalMove(`Choose a distance of 1–${Math.min(def.dist, max)} for ${d.name}.`);
+      }
+      break;
+    }
+    case 'toFront': {
+      const at = nobleIndex(state, payload.noble);
+      const d = nobleDef(payload.noble);
+      if (at === 0) throw new IllegalMove(`${d.name} is already at the front.`);
+      if (def.match === 'marie' && d.id !== 'marie') throw new IllegalMove('Let Them Eat Subscriptions only summons Jeff Bezos.');
+      if (def.match === 'blue' && d.color !== 'blue') throw new IllegalMove(`${def.name} only summons blue (Media) figures.`);
+      if (def.match === 'guard' && d.pts !== 'guards') throw new IllegalMove(`${def.name} only summons a Private Security Detail.`);
+      break;
+    }
+    case 'discardNoble': case 'replaceNoble':
+      nobleIndex(state, payload.noble);
+      if (def.kind === 'replaceNoble' && !state.nobleDeck.length) throw new IllegalMove('The noble deck is empty.');
+      break;
+    case 'rearrange4': {
+      const first = state.line.slice(0, Math.min(4, lineLen));
+      if (!Array.isArray(payload.order) || payload.order.length !== first.length ||
+          [...payload.order].sort().join() !== [...first].sort().join()) {
+        throw new IllegalMove(`Click the first ${first.length} figures in their new order.`);
+      }
+      break;
+    }
+    case 'frontToBack': case 'collectExtra':
+      if (!lineLen) throw new IllegalMove('The line is empty.');
+      break;
+    case 'escape':
+      if (lineLen < 2) throw new IllegalMove('Emergency Yacht needs at least 2 figures in line.');
+      break;
+    case 'afterYou':
+      if (!lineLen) throw new IllegalMove('The line is empty.');
+      targetPlayer(state, idx, payload);
+      break;
+    case 'peekAdd':
+      if (!state.nobleDeck.length) throw new IllegalMove('The noble deck is empty.');
+      break;
+    case 'addNobles':
+      if (!state.nobleDeck.length) throw new IllegalMove('The noble deck is empty.');
+      break;
+    case 'takeDiscard':
+      if (!state.actionDiscard.includes(payload.card)) throw new IllegalMove('Choose a card from the Action discard pile.');
+      break;
+    case 'missingHeads': case 'missed': {
+      const t = targetPlayer(state, idx, payload);
+      if (!state.players[t].pile.length) throw new IllegalMove(`${state.players[t].name} has deposed nobody yet.`);
+      break;
+    }
+    case 'callous':
+      targetPlayer(state, idx, payload, { notSelf: false });
+      break;
+    case 'rush': case 'swapHands': case 'tough':
+      targetPlayer(state, idx, payload);
+      break;
+    case 'peekDiscard': {
+      const t = targetPlayer(state, idx, payload);
+      if (!state.players[t].hand.length) throw new IllegalMove(`${state.players[t].name} has no Action cards.`);
+      break;
+    }
+    case 'clerical': {
+      const t = targetPlayer(state, idx, payload);
+      if (!p.pile.includes(payload.mine)) throw new IllegalMove('Choose one of your own figures to trade.');
+      if (!state.players[t].pile.includes(payload.theirs)) throw new IllegalMove('Choose one of their figures to take.');
+      break;
+    }
+    case 'twist': {
+      const t = payload.player;
+      if (!state.players[t] || !state.players[t].faceups.includes(payload.card)) {
+        throw new IllegalMove('Choose a face-up Action card to discard.');
+      }
+      break;
+    }
+    default:
+      break;
+  }
+  return def;
+}
+
+export function playAction(state, idx, cardUid, payload = {}) {
+  // A8: the Master Spy jumps the moment an Action is played, before it
+  // resolves — so legality is judged on the post-jump line. Judge on a
+  // clone first, so a refusal never mutates the real game.
+  const probe = structuredClone(state);
+  spyJump(probe);
+  const def = checkPlay(probe, idx, cardUid, payload);
+  const me = state.players[idx];
+  me.hand.splice(me.hand.indexOf(cardUid), 1);
+  state.actionsLeft -= 1;
+  if (def.extraAction) state.actionsLeft += 1;
+  log(state, `${me.name} plays ${def.name}.`);
+  spyJump(state);
+  state.pendingResume = { kind: 'afterAction', idx };
+  let medicine = false; // did an effect set pendingChoice?
+  const move = (uid, delta) => {
+    const at = state.line.indexOf(uid);
+    if (at < 0) return;
+    const to = Math.max(0, Math.min(state.line.length - 1, at + delta));
+    state.line.splice(at, 1);
+    state.line.splice(to, 0, uid);
+  };
+  switch (def.kind) {
+    case 'moveF': move(payload.noble, -(def.mode === 'exact' ? def.dist : payload.dist)); break;
+    case 'moveB': move(payload.noble, def.mode === 'exact' ? def.dist : payload.dist); break;
+    case 'toFront': {
+      const at = state.line.indexOf(payload.noble);
+      if (at > 0) { state.line.splice(at, 1); state.line.unshift(payload.noble); }
+      break;
+    }
+    case 'collectExtra': state.extraCollects += 1; break;
+    case 'afterYou': {
+      const t = payload.player;
+      const uid = state.line.shift();
+      log(state, `${nobleDef(uid).name} is handed to ${state.players[t].name}.`);
+      collectInto(state, t, uid);
+      break;
+    }
+    case 'discardNoble': {
+      const at = state.line.indexOf(payload.noble);
+      state.nobleDiscard.push(state.line.splice(at, 1)[0]);
+      break;
+    }
+    case 'replaceNoble': {
+      const at = state.line.indexOf(payload.noble);
+      state.nobleDiscard.push(payload.noble);
+      state.line[at] = state.nobleDeck.shift();
+      enteredLine(state, state.line[at]);
+      break;
+    }
+    case 'rearrange4': {
+      const n = payload.order.length;
+      state.line.splice(0, n, ...payload.order);
+      break;
+    }
+    case 'frontToBack': state.line.push(state.line.shift()); break;
+    case 'shuffleFirst5': {
+      const n = Math.min(5, state.line.length);
+      state.line.splice(0, n, ...shuffle(state, state.line.slice(0, n)));
+      break;
+    }
+    case 'escape': {
+      state.line = shuffle(state, state.line);
+      const gone = state.line.splice(0, 2);
+      state.nobleDiscard.push(...gone);
+      log(state, `${gone.map((u) => nobleDef(u).name).join(' and ')} slip away.`);
+      break;
+    }
+    case 'reverseLine': state.line.reverse(); break;
+    case 'redealLine': {
+      const n = state.line.length;
+      state.nobleDeck = shuffle(state, [...state.nobleDeck, ...state.line]);
+      state.line = state.nobleDeck.splice(0, n);
+      for (const uid of [...state.line]) enteredLine(state, uid);
+      break;
+    }
+    case 'shuffleLine': state.line = shuffle(state, state.line); break;
+    case 'addNobles': {
+      const added = state.nobleDeck.splice(0, Math.min(def.n, state.nobleDeck.length));
+      state.line.push(...added);
+      for (const uid of added) enteredLine(state, uid);
+      break;
+    }
+    case 'peekAdd': {
+      const options = state.nobleDeck.splice(0, Math.min(3, state.nobleDeck.length));
+      state.pendingChoice = { type: 'peekAdd', player: idx, options };
+      medicine = true;
+      break;
+    }
+    case 'takeDiscard': {
+      const at = state.actionDiscard.indexOf(payload.card);
+      me.hand.push(state.actionDiscard.splice(at, 1)[0]);
+      break;
+    }
+    case 'drawSkip':
+      for (let i = 0; i < def.draw; i++) drawAction(state, me);
+      state.skipCollect = true;
+      break;
+    case 'freshHands':
+      for (const p of state.players) {
+        state.actionDiscard.push(...p.hand);
+        p.hand = [];
+        for (let i = 0; i < 5; i++) drawAction(state, p);
+      }
+      break;
+    case 'support': case 'flat': case 'indifferent': case 'foreign':
+      me.faceups.push(cardUid);
+      break;
+    case 'tough': case 'callous':
+      state.players[payload.player].faceups.push(cardUid);
+      break;
+    case 'rush':
+      state.players[payload.player].skipAction = true;
+      state.actionDiscard.push(cardUid);
+      break;
+    case 'twist': {
+      const tp = state.players[payload.player];
+      tp.faceups.splice(tp.faceups.indexOf(payload.card), 1);
+      state.actionDiscard.push(payload.card, cardUid);
+      break;
+    }
+    case 'missingHeads': {
+      const tp = state.players[payload.player];
+      const at = Math.floor(rand(state) * tp.pile.length);
+      const gone = tp.pile.splice(at, 1)[0];
+      state.nobleDiscard.push(gone);
+      log(state, `${tp.name} loses ${nobleDef(gone).name} from the records.`);
+      state.actionDiscard.push(cardUid);
+      break;
+    }
+    case 'missed': {
+      const tp = state.players[payload.player];
+      const uid = tp.lastCollected && tp.pile.includes(tp.lastCollected)
+        ? tp.lastCollected : tp.pile[tp.pile.length - 1];
+      tp.pile = tp.pile.filter((u) => u !== uid);
+      state.line.push(uid);
+      log(state, `${nobleDef(uid).name} wins an appeal and rejoins the back of the line.`);
+      state.actionDiscard.push(cardUid);
+      break;
+    }
+    case 'clerical': {
+      const tp = state.players[payload.player];
+      me.pile = me.pile.filter((u) => u !== payload.mine);
+      tp.pile = tp.pile.filter((u) => u !== payload.theirs);
+      me.pile.push(payload.theirs);
+      tp.pile.push(payload.mine);
+      state.actionDiscard.push(cardUid);
+      break;
+    }
+    case 'peekDiscard':
+      state.pendingChoice = { type: 'peekDiscard', player: idx, target: payload.player, remaining: Math.min(def.count, state.players[payload.player].hand.length) };
+      medicine = true;
+      state.actionDiscard.push(cardUid);
+      break;
+    case 'forcedBreak':
+      for (const p of state.players) {
+        if (p.hand.length) {
+          const at = Math.floor(rand(state) * p.hand.length);
+          state.actionDiscard.push(p.hand.splice(at, 1)[0]);
+        }
+      }
+      state.actionDiscard.push(cardUid);
+      break;
+    case 'swapHands': {
+      const tp = state.players[payload.player];
+      [me.hand, tp.hand] = [tp.hand, me.hand];
+      state.actionDiscard.push(cardUid);
+      break;
+    }
+    case 'scarlet':
+      state.endDayAfterTurn = true;
+      state.actionDiscard.push(cardUid);
+      break;
+    default:
+      state.actionDiscard.push(cardUid);
+      break;
+  }
+  // Non-persistent, non-choice cards land in the discard unless handled above.
+  const persistentKinds = ['support', 'flat', 'indifferent', 'foreign', 'tough', 'callous'];
+  const alreadyDiscarded = state.actionDiscard.includes(cardUid);
+  if (!persistentKinds.includes(def.kind) && !alreadyDiscarded) state.actionDiscard.push(cardUid);
+  if (state.pendingChoice) medicine = true;
+  bump(state);
+  if (!medicine) resumePending(state);
+  else state.phase = 'resolving';
+}
+
+// ---------- views ----------
+
+function cardView(uid, kind, pileForPts) {
+  if (kind === 'noble') {
+    const d = nobleDef(uid);
+    return { uid, kind, name: d.name, title: d.title, color: d.color, pts: displayPts(uid, pileForPts), fx: d.fx || '' };
+  }
+  const d = actionDef(uid);
+  return {
+    uid, kind, name: d.name, text: d.text, effect: d.kind, line: !!d.line, persistent: !!d.persistent,
+    mode: d.mode || null, dist: d.dist || null, color: d.color || null, match: d.match || null,
+  };
+}
+
+export function viewFor(state, meIdx = null) {
+  const scores = state.players.map((p, i) => scorePlayer(state, i));
+  const view = {
+    version: state.version, day: state.day, phase: state.phase,
+    current: state.current, you: meIdx, actionsLeft: state.actionsLeft, skipCollect: state.skipCollect,
+    nobleDeck: state.nobleDeck.length, actionDeck: state.actionDeck.length,
+    actionDiscard: state.actionDiscard.map((u) => cardView(u, 'action')),
+    line: state.line.map((u) => cardView(u, 'noble')),
+    winners: state.winners,
+    log: state.log.slice(-80),
+    players: state.players.map((p, i) => ({
+      name: p.name, type: p.type, isYou: i === meIdx,
+      handCount: p.hand.length,
+      hand: i === meIdx ? p.hand.map((u) => cardView(u, 'action')) : null,
+      pile: p.pile.map((u) => cardView(u, 'noble', p.pile)),
+      faceups: p.faceups.map((u) => cardView(u, 'action')),
+      score: scores[i].total, breakdown: scores[i].rows,
+    })),
+    pendingChoice: null,
+  };
+  const c = state.pendingChoice;
+  if (c) {
+    view.pendingChoice = { type: c.type, player: c.player, yours: c.player === meIdx };
+    if (c.player === meIdx && c.type === 'peekAdd') {
+      view.pendingChoice.options = c.options.map((u) => cardView(u, 'noble'));
+    }
+    if (c.player === meIdx && c.type === 'peekDiscard') {
+      view.pendingChoice.target = c.target;
+      view.pendingChoice.remaining = c.remaining;
+      view.pendingChoice.cards = state.players[c.target].hand.map((u) => cardView(u, 'action'));
+    }
+  }
+  return view;
+}

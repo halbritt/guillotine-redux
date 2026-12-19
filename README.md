@@ -19,23 +19,36 @@ names, art, and text are new satire.
   reskin mapping with point values preserved, real-names vs parody-names
   rosters, action-card reskin, visual direction, and tone guardrails.
 
-## Open owner decisions
+## Decided (owner, 2026-12-18)
 
-1. **Players** — solo vs AI + pass-and-play (static site), online multiplayer
-   rooms (needs a stateful server), or solo vs AI only.
-2. **Naming** — thinly-veiled parody, real names and likenesses, or fictional
-   archetypes only. Both rosters are drafted in direction-art.md §4.
-3. **Address** — `guillotine.harm.org` or `guillotine-redux.harm.org`.
+- **Players:** solo vs AI **and** online multiplayer rooms.
+- **Naming:** real names (the real-names roster in direction-art.md §3; grey
+  "People" cards stay generic). Card faces are typographic caricature —
+  name, title and category emblem; no photographic likenesses ship.
+- **Address:** [guillotine.harm.org](https://guillotine.harm.org/).
 
-## Hosting (planned)
+## Play
 
-On `proximal`, wired like the other public harm.org apps (see mtc180 in
-`halbritt/infra`, `hosts/proximal/config/mtc180/`): Caddy on loopback serving
-an atomic `~/.local/share/guillotine-redux/current` release under a systemd
-`--user` unit, exposed through the proximal Cloudflare Tunnel with matching
-ingress entries in both `cloudflared/config.yml` and `config.user.yml`.
-No GitHub Pages.
+Held on `proximal`, wired like the other public harm.org apps: a Node
+service on loopback (`127.0.0.1:8884`) serving the static client and acting
+as rules authority for online rooms (SSE + POST, zero dependencies), behind
+the proximal Cloudflare Tunnel. Releases are clean-HEAD archives swapped
+atomically into `~/.local/share/guillotine-redux/current` under a systemd
+`--user` unit — see [deploy/README.md](deploy/README.md). No GitHub Pages.
 
-## Status
+Solo games run the same shared engine entirely in your browser; bots never
+see hidden information. Online rooms seat 2–5 by 4-character code or link,
+with optional bot fill.
 
-Direction phase. No game code yet.
+## Develop
+
+```bash
+npm test     # engine rules (20 full bot games), deck math, server rooms
+npm start    # http://127.0.0.1:8884
+```
+
+Layout: `shared/` pure engine + cards + bot (browser and server run the
+identical rules), `server/` rooms and static hosting, `public/` the client,
+`test/` the suite, `deploy/` proximal service files. House rulings for the
+original's ambiguous corners are documented in direction-ux.md §9 and in the
+in-game Help.

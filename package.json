@@ -1,0 +1,14 @@
+{
+  "name": "guillotine-redux",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Web-based Guillotine reskin: billionaire oligarchs and their puppets",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

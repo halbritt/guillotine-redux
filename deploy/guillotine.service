@@ -1,0 +1,21 @@
+[Unit]
+Description=Guillotine Redux card game (Node: static client + multiplayer rooms)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=PORT=8884
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/node %h/.local/share/guillotine-redux/current/server/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+MemoryMax=256M
+TasksMax=64
+
+[Install]
+WantedBy=default.target
