@@ -497,3 +497,41 @@ test('bot plans do not depend on the actual RNG, hidden deck order or rival hand
   }
   assert.equal(plays.size, 1);
 });
+
+// Keep a short multi-seat sweep in npm test. Set BOT_GAME_SEEDS for an
+// extended playtest without new runners, servers or persistent game data.
+test('bot turns make progress and conserve both decks across 2–5 seats', () => {
+  const seeds = Number(process.env.BOT_GAME_SEEDS ?? 3);
+  assert.ok(Number.isInteger(seeds) && seeds > 0);
+  const observed = new Set();
+  for (let seats = 2; seats <= 5; seats++) {
+    for (let seed = 1; seed <= seeds; seed++) {
+      const players = Array.from({ length: seats }, (_, i) => ({ id: i, name: 'Bot ' + i, type: 'bot' }));
+      const s = createGame({ players, seed });
+      let step = 0;
+      while (s.phase !== 'gameover') {
+        const info = `${seats} players, seed ${seed}, step ${step}`;
+        assert.ok(++step <= 500, info);
+        if (s.pendingChoice) observed.add(s.pendingChoice.type);
+        const who = s.pendingChoice?.player ?? s.current;
+        const version = s.version;
+        assert.equal(botStep(s, who), true, info);
+        assert.ok(s.version > version, info);
+        const figures = [...s.nobleDeck, ...s.nobleDiscard, ...s.line, ...(s.pendingChoice?.options || [])];
+        const actions = [...s.actionDeck, ...s.actionDiscard];
+        for (const p of s.players) {
+          figures.push(...p.pile);
+          actions.push(...p.hand, ...p.faceups);
+        }
+        assert.equal(figures.length, 50, info);
+        assert.equal(new Set(figures).size, 50, info);
+        assert.equal(actions.length, 60, info);
+        assert.equal(new Set(actions).size, 60, info);
+      }
+      assert.equal(s.dayResults.length, s.day);
+      assert.ok(s.winners.length);
+      assert.equal(s.pendingChoice, null);
+    }
+  }
+  assert.ok(observed.has('interrupt'), 'the sweep must exercise off-turn decisions');
+});
