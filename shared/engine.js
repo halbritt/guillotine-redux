@@ -788,7 +788,13 @@ export function viewFor(state, meIdx = null) {
   // pile. Never simulate a draw or reveal the next hidden deck card.
   const line = state.line.map(uid => {
     const projected = scorePile({ ...active, pile: [...active.pile, uid] });
-    return { ...cardView(uid, 'noble'), gain: projected.total - scores[state.current].total };
+    // Keep the printed label for old clients. The new face also quotes
+    // its own prospective value, separately from the whole pile delta.
+    return {
+      ...cardView(uid, 'noble'),
+      value: projected.rows[active.pile.length].value,
+      gain: projected.total - scores[state.current].total,
+    };
   });
   const byUid = new Map(line.map(c => [c.uid, c]));
   const view = {

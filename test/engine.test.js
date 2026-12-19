@@ -409,11 +409,13 @@ test('views price pile faces, set changes, colour support and Numb Public from o
   const v = viewFor(s, 1);
   assert.equal(v.players[0].score, 5);
   assert.deepEqual(v.players[0].pile.map(c => c.pts), [2, 2, -2, -1, 2]);
+  assert.deepEqual(v.line.map(c => c.value), [3, -1, 4]);
   assert.deepEqual(v.line.map(c => c.gain), [6, -2, 6]);
   assert.match(v.players[0].breakdown[0].label, /Security.*2/);
   assert.match(v.players[0].breakdown[2].label, /Whistleblower.*2 grey/);
   setFaceup(s, 0, 'numb');
   assert.equal(viewFor(s, 0).line[1].gain, 1);
+  assert.equal(viewFor(s, 1).line[1].value, 1);
   endActionPhase(s, 0);
   doCollect(s, 0);
   const mine = viewFor(s, 0).players[0];
@@ -424,6 +426,19 @@ test('views price pile faces, set changes, colour support and Numb Public from o
   assert.match(mine.pile[2].fx, /Numb Public/);
   assert.equal(mine.breakdown.reduce((n, row) => n + row.value, 0), mine.score);
   assert.deepEqual(v.players[0].pile.map(c => c.pts), [2, 2, -2, -1, 2], 'prior view is stable');
+});
+
+test('Whistleblower quote follows the active pile, including Numb Public', () => {
+  const s = two(29);
+  forceLine(s, ['tragic', 'guard2', 'king']);
+  setPile(s, 0, ['martyr', 'hero', 'guard']);
+  setFaceup(s, 1, 'numb');
+  const quotes = () => viewFor(s, 1).line.map(c => [c.value, c.gain]);
+  assert.deepEqual(quotes(), [[1, 1], [1, 1], [5, 5]]);
+  s.current = 0;
+  assert.deepEqual(quotes(), [[-3, -3], [2, 3], [5, 5]]);
+  setFaceup(s, 0, 'numb');
+  assert.deepEqual(quotes(), [[1, 1], [2, 3], [5, 5]]);
 });
 
 test('pair points and labels respond to a trade in both personal views', () => {

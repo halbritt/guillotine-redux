@@ -1,5 +1,5 @@
 import { createTutorial } from '/shared/tutorial.js';
-import { createGame, viewFor, previewCollection, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js';
 import { botStep } from '/shared/ai.js';
 import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js';
 
@@ -24,6 +24,12 @@ function fail(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
 }
+function clearToast() {
+  clearTimeout(toastTimer);
+  $('#toast').hidden = true;
+  $('#toast').textContent = '';
+}
+document.addEventListener('pointerdown', clearToast, true);
 function announce(msg) { $('#srLive').textContent = msg; }
 
 // ---------------- drivers ----------------
@@ -38,6 +44,9 @@ let moving = false;
 let dayShown = 0;
 let tutorial = false;
 let returnRoom = null;
+let returnLocal = null;
+let protectUntil = 0;
+let lastLog = [];
 const actionLine = () => view.actionLine || view.line;
 
 
@@ -56,15 +65,16 @@ function makeSoloDriver(name, botCount, { lesson = false, seats = [] } = {}) {
       const who = activeSeat();
       if (seats.length && state.phase !== 'gameover' && state.players[who].type === 'human' && revealed !== who) {
         revealed = null;
-        coverFor(state.players[who].name, () => { revealed = who; d.emit(); });
+        coverFor(state.players[who].name, state.log.slice(-3), () => { revealed = who; d.emit(); });
       } else {
-        if (seats.length && revealed !== who) revealed = null;
+        if (seats.length && (revealed !== who || state.phase === 'gameover')) revealed = null;
         $('#handoff').hidden = true;
-        screens.game.hidden = false;
+        show('game');
         onView(viewFor(state, seats.length ? revealed : 0));
       }
       d.scheduleBots();
     },
+    pause() { clearTimeout(timer); revealed = null; },
     cover() { if (seats.length && revealed !== null) { revealed = null; d.emit(); } },
     move(m) {
       applyMove(state, seats.length ? revealed : 0, m);
@@ -140,35 +150,52 @@ function makeOnlineDriver(room) {
 
 async function takeMove(m) {
   if (moving || !driver) return;
+  const active = driver;
   moving = true;
   try {
-    await driver.move(m);
+    if (m.type === 'collect' && view.phase === 'action') {
+      const before = view.version;
+      await active.move({ type: 'pass' });
+      // Online, the personalized SSE event can arrive after the POST.
+      for (let i = 0; i < 40 && driver === active && view?.version === before; i++) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      if (driver !== active || !myTurn()) return;
+      if (view.phase !== 'collect' || view.version !== before + 1) {
+        fail('The table changed. Check the front and choose Depose again.');
+        return;
+      }
+    }
+    await active.move(m);
   } catch (e) {
+    if (driver !== active) return;
     fail(e.message);
     sel = null;
-    render(); // clear stale targeting in both drivers
+    render();
   } finally { moving = false; }
 }
 
 // ---------------- rendering ----------------
 
 function onView(v) {
-  const previousLog = view?.log || [];
+  const previousLog = lastLog;
+  lastLog = v.log;
   const changed = !view || view.version !== v.version || view.you !== v.you;
   view = v;
   if (!changed) return;
+  clearToast();
   sel = null;
   confirmation = null;
   render();
   let overlap = Math.min(previousLog.length, v.log.length);
   while (overlap && !previousLog.slice(-overlap).every((event, i) => event === v.log[i])) overlap--;
-  const events = v.log.slice(overlap);
+  const events = v.log.slice(overlap).slice(-6);
   if (events.length) announce([...events, $('#hint').textContent].join(' '));
   const day = v.dayResults?.at(-1);
   if (day && day.day > dayShown && v.phase !== 'gameover') {
     dayShown = day.day;
     const totals = day.totals.map((total, i) => `<li>${esc(v.players[i].name)}: ${total} total (${day.deltas[i] >= 0 ? '+' : ''}${day.deltas[i]} today)</li>`).join('');
-    openModal(`<h2>Day ${day.day} complete</h2><ul>${totals}</ul><p>Day ${day.day + 1} begins. You keep your hand and score pile.</p>`, `Day ${day.day} results`);
+    openModal(`<h2>Day ${day.day} complete</h2><ul>${totals}</ul><p>${esc(v.players[v.current].name)} opens Day ${v.day}. You keep your hand, face-up effects and score pile.</p>`, `Day ${day.day} results`);
   }
 }
 
@@ -228,18 +255,30 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
     const id = c.uid.slice(2);
     const portrait = portraits[id];
     const [short, path] = symbols[c.color];
+    const points = c.value ?? c.pts;
+    const quote = c.value != null && view ? view.players[view.current] : null;
+    const transfer = id === 'clown';
+    const effect = quote && c.color === 'grey' && quote.faceups.some(f => f.effect === 'indifferent')
+      ? 'Numb Public makes this grey figure worth +1.' + (transfer ? ' Pass it to a rival.' : '')
+      : c.fx;
+    const total = quote ? (transfer ? 'Pass on' : signed(c.gain) + ' now') : '';
+    const context = quote
+      ? (transfer ? 'The recipient must give this figure to a rival.'
+        : `For ${quote.name}, ${points} points on this figure, ${signed(c.gain)} total change before triggers.`)
+      : '';
     const linked = NOBLE_BY_ID[id].effect === 'pair' || NOBLE_BY_ID[id].pts === 'guards';
     el.dataset.card = c.uid;
     el.innerHTML = `<span class="crest">
-        <span class="pts${/^[-−]/.test(c.pts) ? ' neg' : ''}">${esc(c.pts)}</span>
+        <span class="pts${/^[-−]/.test(points) ? ' neg' : ''}">${esc(points)}</span>
         ${linked && !mini ? chain : ''}${glyph(path)}
       </span>
       <img class="portrait" src="${esc(portrait.src)}" alt="${esc(portrait.alt)}" width="512" height="512">
       <span class="cname">${esc(c.name)}</span>
       <span class="cat">${short}</span>
       <span class="ctitle">${esc(c.title)}</span>
-      ${c.fx ? `<span class="fx">${esc(c.fx)}</span>` : ''}`;
-    el.setAttribute('aria-label', `${c.name}, ${c.title}, ${cat.label}, ${c.pts} points. ${c.fx || ''} ${portrait.alt}`);
+      ${effect ? `<span class="fx">${esc(effect)}</span>` : ''}
+      ${quote ? `<span class="valuation" title="${esc(context)}">${esc(total)}</span>` : ''}`;
+    el.setAttribute('aria-label', `${c.name}, ${c.title}, ${cat.label}, ${points} points. ${context} ${effect || ''} ${portrait.alt}`);
   } else {
     el.dataset.card = c.uid;
     el.classList.add('action-card');
@@ -247,12 +286,26 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
       <span class="cat">dirty trick${c.persistent ? ' · stays in play' : ''}</span>`;
     el.setAttribute('aria-label', `Action card ${c.name}: ${c.text}`);
   }
-  el.addEventListener('contextmenu', e => { e.preventDefault(); inspect(c); });
+  el.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (!confirmation && $('#modal').hidden) { focusElement(el, false); inspect(c); }
+  });
+  el.addEventListener('keydown', e => {
+    if (!e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'i' && $('#modal').hidden) {
+      e.preventDefault();
+      inspect(c);
+    }
+  });
   let hold = null;
   let held = false;
   el.addEventListener('pointerdown', e => {
     held = false;
-    if (e.pointerType === 'touch' && !confirmation) hold = setTimeout(() => { held = true; inspect(c); }, 550);
+    if (e.pointerType === 'touch' && !confirmation) hold = setTimeout(() => {
+      if (!el.isConnected || !$('#modal').hidden || !$('#handoff').hidden) return;
+      held = true;
+      focusElement(el, false);
+      inspect(c);
+    }, 550);
   });
   for (const event of ['pointerup', 'pointercancel', 'pointerleave']) {
     el.addEventListener(event, () => { clearTimeout(hold); });
@@ -261,12 +314,77 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
   return el;
 }
 
-let renderedVersion;
-function lineWasRendered(v) {
-  const same = renderedVersion === v.version;
-  renderedVersion = v.version;
-  return same;
+// Renders replace the buttons. Keep both the element and a stable way
+// to find its successor if a bot or an SSE update acts under a dialog.
+const roving = new Map();
+function markFocus(el = document.activeElement) {
+  const group = el.closest('#line, #hand, #players, #choice, #controls, #coach');
+  return { el, group, uid: el.dataset.card, seat: el.closest('[data-seat]')?.dataset.seat,
+    role: el.dataset.focus, text: el.matches('button') ? el.textContent : '' };
 }
+
+function focusElement(el, scroll = true) {
+  if (!el || el.closest('[hidden], [inert]')) return;
+  el.focus({ preventScroll: true });
+  if (scroll) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+}
+
+function decisionTarget() {
+  return view?.pendingChoice?.yours ? $('#choice button, #hand .targetable, .target-player') : null;
+}
+
+function restoreFocus(mark, scroll = true) {
+  if (!mark) return;
+  const { el, group, uid, seat, role, text } = mark;
+  if (el.isConnected && el !== document.body && !el.closest('[hidden], [inert]')) {
+    focusElement(el, scroll);
+    return;
+  }
+  const candidates = [...(group?.querySelectorAll('button') || [])];
+  const match = candidates.find(b => {
+    if (seat !== b.closest('[data-seat]')?.dataset.seat) return false;
+    if (uid) return b.dataset.card === uid;
+    return role ? b.dataset.focus === role : b.textContent === text;
+  });
+  const fallback = decisionTarget() || $('#controls .primary, #line .front, #hand button') || $('#helpBtn');
+  focusElement(match || candidates.find(b => b.tabIndex === 0) || fallback, scroll);
+}
+
+document.addEventListener('focusin', ({ target }) => {
+  const row = target.closest('#line, #hand');
+  if (!row || !target.dataset.card) return;
+  roving.set(row.id, target.dataset.card);
+  for (const card of row.querySelectorAll('button')) card.tabIndex = card === target ? 0 : -1;
+});
+
+function focusTarget() {
+  if (!sel) return;
+  const targets = [...document.querySelectorAll('#line .targetable')];
+  const target = targets.at(-1) || $('#players button.targetable') || $('#controls button');
+  focusElement(target);
+}
+
+function previewOrder() {
+  if (!sel) return view.line;
+  const line = actionLine();
+  if (!sel.order) return line;
+  return [...sel.order.map(uid => line.find(c => c.uid === uid)), ...line.slice(sel.order.length)];
+}
+
+function moveHeldCard(to) {
+  const { order, lifted } = sel;
+  if (to >= 0 && to < order.length) {
+    order.splice(order.indexOf(lifted), 1);
+    order.splice(to, 0, lifted);
+  }
+}
+
+function showFront() {
+  const line = $('#line');
+  line.scrollLeft = line.scrollWidth;
+}
+
+let renderedVersion;
 
 function render() {
   if (!view) return;
@@ -274,12 +392,13 @@ function render() {
   const steps = [...$('#turnSteps').children];
   steps.forEach(step => step.removeAttribute('aria-current'));
   if (v.phase !== 'gameover') steps[v.phase === 'action' ? 0 : 1].setAttribute('aria-current', 'step');
-  const previous = document.activeElement;
-  const group = previous.closest('#line, #hand, #players, #choice, #controls');
-  const oldId = previous.dataset.card;
-  const sameLine = lineWasRendered(v);
+  const previous = markFocus();
+  const sameLine = renderedVersion === v.version;
+  renderedVersion = v.version;
   const oldLineScroll = $('#line').scrollLeft;
   const oldHandScroll = $('#hand').scrollLeft;
+  const oldPiles = new Map([...$('#players').children].map(chip =>
+    [chip.dataset.seat, chip.querySelector('.pile-row')?.scrollLeft || 0]));
   // players bar
   const bar = $('#players');
   bar.innerHTML = '';
@@ -289,10 +408,10 @@ function render() {
       || v.pendingChoice?.yours && v.pendingChoice.type === 'clown' && i !== v.you;
     chip.dataset.seat = i;
     chip.className = 'player-chip' + (i === v.current ? ' active' : '') + (p.isYou ? ' you' : '') + (canTarget ? ' targetable' : '');
-    chip.innerHTML = `<span class="p-name">${esc(p.name)}${p.type === 'bot' ? ' <span class="bot">bot</span>' : ''}</span>
-      <button type="button" class="p-score num scoreBtn" aria-label="${esc(p.name)}, ${p.score} points. View score breakdown.">${p.score}</button>
+    chip.innerHTML = `<span class="p-name">${esc(p.type === 'bot' ? p.name.replace(/[ -]bot$/i, '') : p.name)}${p.type === 'bot' ? ' <span class="bot">Bot</span>' : ''}</span>
+      <button type="button" data-focus="score" class="p-score num scoreBtn" aria-label="${esc(p.name)}, ${p.score} points. View score breakdown.">${p.score}</button>
       <span class="counts">Hand ${p.handCount} · Pile ${p.pile.length}</span>`;
-    chip.querySelector('.scoreBtn')?.addEventListener('click', (e) => {
+    chip.querySelector('.scoreBtn').addEventListener('click', (e) => {
       e.stopPropagation();
       openModal(`<h2>${esc(p.name)} — ${p.score} points</h2><div class="breakdown-body">${p.breakdown.map((b) => `<div>${esc(b.label)}: <span class="num">${b.value}</span></div>`).join('') || 'Nothing deposed yet.'}</div>`);
     });
@@ -301,10 +420,13 @@ function render() {
       rb.type = 'button';
       rb.className = 'badge';
       rb.textContent = 'replace with bot';
+      rb.dataset.focus = 'rescue';
       rb.title = 'If this player has vanished, hand their seat to a bot';
       rb.addEventListener('click', async (e) => {
         e.stopPropagation();
-        try { await driver.replaceSeat(i); } catch (err) { fail(err.message); }
+        confirmMove(`Replace ${p.name} with a bot? They will lose this seat permanently.`, async () => {
+          try { await driver.replaceSeat(i); } catch (err) { fail(err.message); }
+        });
       });
       chip.append(rb);
     }
@@ -317,6 +439,8 @@ function render() {
         b.className = 'badge' + (sel?.effect === 'twist' ? ' targetable' : '');
         b.textContent = fc.name;
         b.title = fc.text;
+        b.dataset.card = fc.uid;
+        b.setAttribute('aria-label', `${fc.name}. ${fc.text}`);
         b.addEventListener('click', () => {
           if (sel?.effect === 'twist') playSel({ player: i, card: fc.uid });
           else inspect(fc);
@@ -337,7 +461,7 @@ function render() {
         row.append(cardEl(pc, {
           mini: true, targetable: !!canPick, selected: sel?.mine === pc.uid,
           onClick: () => {
-            if (sel?.effect === 'clerical' && i === v.you && !sel.mine) { sel.mine = pc.uid; render(); }
+            if (sel?.effect === 'clerical' && i === v.you && !sel.mine) { sel.mine = pc.uid; render(); focusTarget(); }
             else if (sel?.effect === 'clerical' && i !== v.you && sel.mine) playSel({ player: i, mine: sel.mine, theirs: pc.uid });
             else inspect(pc);
           },
@@ -347,11 +471,16 @@ function render() {
     }
     if (canTarget) {
       chip.prepend(btn(`Target ${p.name}`, 'targetable target-player', () => {
-        if (v.pendingChoice?.yours && v.pendingChoice.type === 'clown') choose({ player: i }, `Give The Laid-Off Mascot (−2) to ${p.name}?`);
+        if (v.pendingChoice?.yours && v.pendingChoice.type === 'clown') {
+          const pile = [...p.pile, { uid: 'n:clown' }];
+          choose({ player: i }, `Give The Laid-Off Mascot to ${p.name}? ${scoreChange(p, { pile })}`);
+        }
         else playSel({ player: i });
       }));
     }
     bar.append(chip);
+    const pile = chip.querySelector('.pile-row');
+    if (pile) pile.scrollLeft = oldPiles.get(chip.dataset.seat) || 0;
   });
 
   // line (rendered back-to-front so the front sits by the guillotine)
@@ -359,7 +488,7 @@ function render() {
   lineEl.innerHTML = '';
   $('#lineMeta').textContent = `Day ${v.day}/3 · ${v.line.length} in line · ${v.nobleDeck} in deck`;
   if (!v.line.length) lineEl.innerHTML = '<span class="line-empty">The line is empty — the day turns over.</span>';
-  const previewLine = sel ? actionLine() : v.line;
+  const previewLine = previewOrder();
   const orderFirst4 = new Set(previewLine.slice(0, 4).map((c) => c.uid));
   [...previewLine].reverse().forEach((c) => {
     const isFront = c.uid === previewLine[0]?.uid;
@@ -367,14 +496,14 @@ function render() {
       || (sel?.effect === 'rearrange4' && orderFirst4.has(c.uid));
     const elx = cardEl(c, {
       targetable: !!targetable,
-      selected: sel?.noble === c.uid || (sel?.order || []).includes(c.uid),
+      selected: sel?.noble === c.uid || sel?.lifted === c.uid,
       onClick: () => nobleClicked(c),
     });
     const orderSlot = sel?.order?.indexOf(c.uid) ?? -1;
     if (orderSlot >= 0) {
       const marker = document.createElement('span');
       marker.className = 'order-slot';
-      marker.textContent = String(orderSlot + 1);
+      marker.textContent = `#${orderSlot + 1}`;
       elx.append(marker);
       elx.setAttribute('aria-label', elx.getAttribute('aria-label') + ` New position ${orderSlot + 1}.`);
     }
@@ -399,17 +528,34 @@ function render() {
   $('#hand').scrollLeft = oldHandScroll;
   for (const row of [$('#line'), $('#hand')]) {
     const cards = [...row.querySelectorAll('button')];
-    const stop = cards.find(b => b.dataset.card === oldId) || (row.id === 'line' ? cards.at(-1) : cards[0]);
+    const stop = cards.find(b => b.dataset.card === roving.get(row.id)) || (row.id === 'line' ? cards.at(-1) : cards[0]);
     for (const button of cards) button.tabIndex = button === stop ? 0 : -1;
   }
-  if (group && !previous.isConnected && $('#modal').hidden) {
-    const buttons = [...group.querySelectorAll('button')];
-    (buttons.find(b => b.dataset.card && b.dataset.card === oldId) || buttons.find(b => b.tabIndex === 0) || $('#helpBtn')).focus({ preventScroll: true });
-  }
   if (v.phase === 'gameover') showGameOver(v);
-  else if ($('#modal').hidden && v.pendingChoice?.yours && !confirmation && document.activeElement === document.body) {
-    $('#choice button, #hand .targetable, .target-player')?.focus();
+  else if ($('#modal').hidden && !confirmation) {
+    if (v.pendingChoice?.yours && !sameLine) focusElement(decisionTarget());
+    else if (!sameLine && myTurn() && v.phase === 'collect') focusElement($('#controls .primary'));
+    else if (previous.group && !previous.el.isConnected) restoreFocus(previous, sameLine);
+    else if (!sameLine && myTurn() && document.activeElement === document.body) {
+      focusElement($('#line .front') || $('#controls .primary'), false);
+    }
   }
+}
+
+function unavailable(c) {
+  const line = actionLine();
+  if (line.length < 2 && ['rearrange4', 'frontToBack', 'collectExtra', 'shuffleFirst5', 'shuffleLine', 'reverseLine', 'escape'].includes(c.effect)) {
+    return 'It needs at least two figures in the line.';
+  }
+  if (['replaceNoble', 'peekAdd', 'addNobles'].includes(c.effect) && !view.nobleDeck) return 'The figure deck is empty.';
+  if (NEED_NOBLE.includes(c.effect) && !line.some(nobleLegal)) return 'No legal target after the Spy moves.';
+  if (NEED_PLAYER.includes(c.effect) && !view.players.some((_, i) => playerLegal(i))) return 'No rival has a card you can target.';
+  if (c.effect === 'twist' && !view.players.some(p => p.faceups.length)) return 'There are no face-up effects to remove.';
+  if (c.effect === 'clerical' && (!view.players[view.you].pile.length || !view.players.some(p => !p.isYou && p.pile.length))) {
+    return 'You and a rival each need a figure in your piles.';
+  }
+  if (c.effect === 'takeDiscard' && !view.actionDiscard.length) return 'The Action discard is empty.';
+  return '';
 }
 
 function renderHand(v) {
@@ -447,16 +593,21 @@ function renderHand(v) {
           fail('Choose Posted Through It (2) to bring Larry Ellison forward.');
           return;
         }
-        sel = sel?.uid === c.uid ? null : { uid: c.uid, effect: c.effect, card: c, order: [] };
-        if (sel && NEED_NOBLE.includes(sel.effect) && !actionLine().some(nobleLegal)) {
+        if (sel?.uid === c.uid) { cancelSelection(); return; }
+        sel = { uid: c.uid, effect: c.effect, card: c };
+        const reason = unavailable(c);
+        if (reason) {
           sel = null;
-          fail(`${c.name} has no legal target after any Spy move. Choose another trick or Skip Action.`);
+          fail(`${c.name}. ${reason} Choose another trick or Skip Action.`);
+        } else if (sel.effect === 'rearrange4') {
+          sel.order = actionLine().slice(0, 4).map(card => card.uid);
         }
         render();
-        if (sel) $('#screen-game .line .targetable, #screen-game .target-player')?.focus();
+        showFront();
+        focusTarget();
       },
     });
-    button.querySelector(".cname").dataset.position = ++number;
+    button.querySelector('.cname').dataset.position = ++number;
     hand.append(button);
   }
   if (!mine.hand.length) hand.innerHTML = '<span class="hand-empty">No tricks left — the line decides.</span>';
@@ -465,53 +616,133 @@ function renderHand(v) {
 function nobleClicked(c) {
   if (!sel) { if (myTurn() && c.uid === view.line[0]?.uid) offerCollect(); else inspect(c); return; }
   if (sel.effect === 'rearrange4') {
-    const first = actionLine().slice(0, Math.min(4, view.line.length)).map((x) => x.uid);
-    if (!first.includes(c.uid)) { fail('Opinionated Moderators only rearranges the first 4. Click the glowing four in their new order, front first.'); return; }
-    if (sel.order.includes(c.uid)) sel.order = sel.order.filter((u) => u !== c.uid);
-    else sel.order.push(c.uid);
-    render();
-    if (sel.order.length === first.length) playSel({ order: [...sel.order] });
+    const at = sel.order.indexOf(c.uid);
+    if (at < 0) { fail('Only numbered figures may change places. Choose one of those or press Escape.'); return; }
+    if (sel.lifted) {
+      const dropped = sel.lifted;
+      moveHeldCard(at);
+      sel.lifted = null;
+      render();
+      focusElement([...$('#line').children].find(b => b.dataset.card === dropped));
+    } else {
+      sel.lifted = c.uid;
+      render();
+    }
     return;
   }
   if (NEED_NOBLE.includes(sel.effect)) {
     if (!nobleLegal(c)) { fail('Choose a highlighted figure or press Escape to cancel.'); return; }
     sel.noble = c.uid;
-    render(); // distance picker / confirm appears in controls
+    render();
+    focusElement($('#controls button'));
     return;
   }
   inspect(c);
 }
 
+const signed = n => n > 0 ? '+' + n : String(n);
+
+function scoreChange(player, change) {
+  const total = scorePublicPile({ ...player, ...change });
+  return `${player.name} goes from ${player.score} to ${total} (${signed(total - player.score)}).`;
+}
+
+function describeCollection(v, recipient = v.current) {
+  const player = v.players[recipient];
+  const { cards, total, gain, hiddenDraw } = previewCollection(v, recipient);
+  if (!cards.length) return 'End the turn without taking a figure.';
+  const numb = player.faceups.some(c => c.effect === 'indifferent');
+  const details = cards.map(c => {
+    if (c.redirect) return `${c.name} (grey, printed −2) must go to a rival of ${player.name}, who chooses the recipient.`;
+    let effect = '';
+    const def = NOBLE_BY_ID[c.uid.slice(2)];
+    if (def.effect === 'discardAction' && player.handCount) effect = ' Discard an Action card.';
+    if (def.effect === 'drawAction') effect = ' Draw another Action card.';
+    if (def.effect === 'endDay') effect = ' End the day now. No further figures are collected.';
+    if (def.effect === 'collectNext') effect = ' Also take the next figure if present.';
+    if (def.pts === 'guards') effect = ' All Security values update.';
+    if (c.color === 'grey' && numb) effect += ' Numb Public applies.';
+    if (c.color === 'purple' && player.faceups.some(f => f.effect === 'foreign')) effect += ' Offshore Support draws a card.';
+    return `${c.name} (${c.color === 'grey' ? 'grey, ' : ''}${signed(c.gain)}).${effect}`;
+  });
+  details.push(`${player.name} goes from ${player.score} to ${total} (${signed(gain)}).`);
+  if (hiddenDraw) details.push('Also take the hidden top figure. Its value and effects are unknown.');
+  return details.join(' ');
+}
+
 function confirmMove(description, commit) {
-  confirmation = { description, commit, returnTo: document.activeElement };
+  if (confirmation || moving) return;
+  const from = markFocus();
+  clearToast();
+  confirmation = { description, commit, from };
   renderControls(view);
   renderCoach(view);
-  $('#confirmMove').focus();
+  showFront();
+  focusElement($('#confirmMove'));
 }
 
 function playSel(payload) {
-  if (confirmation) return;
+  if (confirmation || !sel) return;
   const { uid, card } = sel;
+  const me = view.players[view.you];
   const target = view.players[payload.player];
-  const noble = actionLine().find(c => c.uid === payload.noble);
+  const line = actionLine();
+  const noble = line.find(c => c.uid === payload.noble);
   let consequence = card.text;
-  if (tutorial && view.day === 1 && !view.players[0].pile.length && payload.dist !== 2) {
+  if (tutorial && view.day === 1 && !me.pile.length && payload.dist !== 2) {
     fail('Choose distance 2 so Larry Ellison reaches the front.');
     return;
   }
   if (card.effect === 'afterYou') {
-    const front = actionLine()[0];
-    consequence = `${target.name} receives ${front.name} (${front.pts} points). ${front.fx}`;
+    consequence = `Hand the front to ${target.name}. ${describeCollection(view, payload.player)}`;
+  } else if (card.effect === 'collectExtra') {
+    consequence = `Take an extra figure when you depose. Current forecast — ${describeCollection({ ...view, line, extraCollects: view.extraCollects + 1 })}`;
   } else if (card.effect === 'swapHands') {
-    consequence = `Swap your ${view.players[view.you].handCount - 1} remaining cards for ${target.name}’s ${target.handCount} cards.`;
+    consequence = `Swap your ${me.handCount - 1} remaining cards for ${target.name}’s ${target.handCount} cards.`;
+  } else if (card.effect === 'clerical') {
+    const mine = me.pile.find(c => c.uid === payload.mine);
+    const theirs = target.pile.find(c => c.uid === payload.theirs);
+    consequence = `Trade ${mine.name} for ${target.name}’s ${theirs.name}. ` +
+      scoreChange(me, { pile: me.pile.map(c => c === mine ? theirs : c) }) + ' ' +
+      scoreChange(target, { pile: target.pile.map(c => c === theirs ? mine : c) });
+  } else if (card.effect === 'twist') {
+    const removed = target.faceups.find(c => c.uid === payload.card);
+    consequence = `Discard ${target.name}’s ${removed.name}. ` +
+      scoreChange(target, { faceups: target.faceups.filter(c => c !== removed) });
+  } else if (card.effect === 'takeDiscard') {
+    consequence = `Take ${view.actionDiscard.find(c => c.uid === payload.card).name} from the discard pile.`;
+  } else if (card.effect === 'missed') {
+    const last = target.pile.find(c => c.uid === target.lastCollected);
+    consequence = `Return ${target.name}’s ${last.name} to the back. ` +
+      scoreChange(target, { pile: target.pile.filter(c => c !== last) });
+  } else if (card.persistent) {
+    const player = target || me;
+    consequence = `Leave ${card.name} with ${player.name}. ${card.text} ` +
+      scoreChange(player, { faceups: [...player.faceups, card] });
   } else if (payload.order) {
-    consequence = 'New front-to-back order: ' + payload.order.map(id => actionLine().find(c => c.uid === id).name).join(', ') + '.';
+    consequence = 'New order from the front — ' + payload.order.map(id => line.find(c => c.uid === id).name).join(', ') + '.';
   } else if (noble) {
-    consequence = `${noble.name}${payload.dist ? `, ${payload.dist} place(s)` : ''}. ${card.text}`;
+    if (payload.dist || card.effect === 'toFront') {
+      const at = line.indexOf(noble);
+      const to = card.effect === 'toFront' ? 0 : at + (card.effect === 'moveF' ? -payload.dist : payload.dist);
+      const next = [...line];
+      next.splice(at, 1);
+      next.splice(to, 0, noble);
+      consequence = `Move ${noble.name} from position ${at + 1} to ${to + 1}. ${next[0].name} will be at the front.`;
+      if (card.uid.startsWith('a:redcarpet#')) consequence += ' You get another Action.';
+    } else consequence = `Discard ${noble.name} from the line.` +
+      (card.effect === 'replaceNoble' ? ' Replace this figure with a hidden card from the deck.' : '');
   } else if (target) {
-    consequence = `${target.name}. ${card.text}`;
-  }
+    consequence = `Target ${target.name}. ${card.text}`;
+  } else if (card.effect === 'frontToBack') consequence = `Move ${line[0].name} to the back. ${line[1].name} moves to the front.`;
+  else if (card.effect === 'reverseLine') consequence = `Reverse the line. ${line.at(-1).name} moves to the front.`;
+  else if (card.effect === 'peekAdd') consequence = 'Look at up to three arrivals. Keep one in line and discard the others.';
+  if (spyMoves()) consequence = 'Erik Prince slips to the back first. ' + consequence;
   confirmMove(`Play ${card.name}? ${consequence}`, () => takeMove({ type: 'play', cardUid: uid, payload }));
+}
+
+function spyMoves() {
+  return actionLine().some((c, i) => c.uid !== view.line[i].uid);
 }
 
 function choose(payload, description) {
@@ -559,19 +790,14 @@ function btn(label, cls, fn) {
   return b;
 }
 
-async function collectNow() {
-  if (view.phase === 'action') {
-    try { await driver.move({ type: 'pass' }); } catch (e) { fail(e.message); return; }
-    // Online views arrive over SSE; wait for the phase to flip.
-    for (let i = 0; i < 30 && view?.phase !== 'collect' && !view?.pendingChoice; i++) {
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    if (view?.phase !== 'collect' || !myTurn()) return;
-  }
-  takeMove({ type: 'collect' });
+function guardedInput() {
+  if (performance.now() >= protectUntil) return false;
+  fail('Hand just revealed. Check your choice, then press again.');
+  return true;
 }
 
 function offerCollect() {
+  if (guardedInput() || !myTurn()) return;
   const front = view.line[0];
   if (tutorial && view.day === 1 && !view.players[0].pile.length && front?.uid !== 'n:duke') {
     fail('Play Posted Through It (2) and bring Larry Ellison to the front first.');
@@ -581,17 +807,19 @@ function offerCollect() {
     fail('Choose Skip Action (S), then depose the front figure.');
     return;
   }
-  confirmMove(front && !view.skipCollect
-    ? `Depose ${front.name} for ${front.gain ?? front.pts} points? ${front.fx} ${view.extraCollects ? 'An extra collection is queued. ' : ''}Draw automatically afterward.`
-    : 'End your turn and draw without deposing a figure?', collectNow);
+  const skip = view.phase === 'action' ? 'Skip the Action step and depose?' : 'Depose now?';
+  const question = front && !view.skipCollect ? skip : 'End your turn?';
+  confirmMove(`${question} ${describeCollection(view)} Draw automatically afterward.`, () => takeMove({ type: 'collect' }));
 }
 
 function renderControls(v) {
   const box = $('#controls');
+  for (const id of ['choice', 'hand', 'players', 'line']) $('#' + id).inert = !!confirmation;
   box.innerHTML = '';
   if (confirmation) {
-    box.append(Object.assign(document.createElement('p'), { textContent: confirmation.description }));
+    box.append(Object.assign(document.createElement('p'), { id: 'consequence', textContent: confirmation.description }));
     const confirm = btn('Confirm', 'primary', () => {
+      if (guardedInput() || !confirmation) return;
       const { commit } = confirmation;
       confirmation = null;
       sel = null;
@@ -599,10 +827,15 @@ function renderControls(v) {
       commit();
     });
     confirm.id = 'confirmMove';
+    confirm.setAttribute('aria-describedby', 'consequence');
     box.append(confirm, btn('Cancel (Esc)', 'ghost', cancelSelection));
     return;
   }
-  if (v.phase === 'gameover' || v.pendingChoice) return;
+  if (v.phase === 'gameover') {
+    box.append(btn('Final scores', 'primary', () => showGameOver(v, true)));
+    return;
+  }
+  if (v.pendingChoice) return;
   const front = v.line[0];
   if (sel) {
     const c = sel.card;
@@ -624,6 +857,9 @@ function renderControls(v) {
       } else {
         box.append(btn(`Play ${c.name} on ${line[at].name}`, 'primary', () => playSel({ noble: sel.noble })));
       }
+    } else if (sel.effect === 'rearrange4') {
+      if (!sel.lifted) box.append(btn('Review order', 'primary', () => playSel({ order: [...sel.order] })));
+      else box.append(Object.assign(document.createElement('span'), { textContent: 'Choose a position to drop the card.' }));
     } else if (sel.effect === 'takeDiscard') {
       if (!v.actionDiscard.length) box.textContent = 'The discard pile is empty — nothing to leak yet.';
       for (const dc of v.actionDiscard) {
@@ -635,13 +871,16 @@ function renderControls(v) {
       && !['rearrange4', 'twist', 'clerical'].includes(sel.effect)) {
       box.append(btn(`Play ${c.name}`, 'primary', () => playSel({})));
     }
-    box.append(btn('Cancel (Esc)', 'ghost', () => { sel = null; render(); }));
+    box.append(btn('Cancel (Esc)', 'ghost', cancelSelection));
     return;
   }
   if (myTurn() && (v.phase === 'action' || v.phase === 'collect')) {
     let label = 'End turn';
     if (v.skipCollect) label = 'End turn (depose nobody)';
-    else if (front) label = `${v.phase === 'action' ? 'No trick — d' : 'D'}epose ${front.name} (${front.gain ?? front.pts})`;
+    else if (front) {
+      const preview = previewCollection(v);
+      label = `Depose ${front.name} (${signed(preview.gain)}${preview.hiddenDraw ? ' + ?' : ''})`;
+    }
     if (v.phase === 'action') box.append(btn('Skip Action (S)', 'ghost', () => {
       if (tutorial && v.day === 1 && !v.players[0].pile.length) { fail('Choose Posted Through It (2) first.'); return; }
       takeMove({ type: 'pass' });
@@ -651,43 +890,41 @@ function renderControls(v) {
 }
 
 function renderHints(v) {
-  const hint = $('#hint');
-  const sub = $('#hintSub');
-  const cur = v.players[v.current];
   const front = v.line[0];
+  const current = v.players[v.current].name;
   let main = '';
-  let extra = 'Click any card to inspect it. Front of the line is on the right, by the guillotine.';
-  if (v.phase === 'gameover') {
-    main = 'The Tribunal adjourns. Final scores below the fold.';
-  } else if (v.pendingChoice) {
-    main = v.pendingChoice.yours
-      ? 'The Tribunal awaits your choice — see the amber panel.'
-      : 'Waiting for another player to decide…';
-  } else if (sel) {
+  let extra = '';
+  if (v.phase === 'gameover') main = v.resultText;
+  else if (v.pendingChoice) main = v.pendingChoice.yours
+    ? 'Your decision. Review it below before confirming.'
+    : 'Waiting for another player to decide…';
+  else if (sel) {
     const c = sel.card;
     if (NEED_NOBLE.includes(sel.effect)) main = sel.noble
-      ? ((sel.effect === 'moveF' || sel.effect === 'moveB') ? `${c.name}: choose the distance below.` : `${c.name}: press Play below to confirm.`)
-      : `${c.name}: click a glowing figure in the line.`;
-    else if (NEED_PLAYER.includes(sel.effect)) main = `${c.name}: click a glowing executioner above.`;
-    else if (sel.effect === 'rearrange4') main = `${c.name}: click the first ${Math.min(4, v.line.length)} in their new order — ${sel.order.length} picked, front first.`;
-    else if (sel.effect === 'twist') main = `${c.name}: click a gold face-up badge under any player to discard it.`;
-    else if (sel.effect === 'clerical') main = sel.mine ? `${c.name}: now click a rival's deposed figure to take it.` : `${c.name}: click one of YOUR deposed figures to trade away.`;
-    else if (sel.effect === 'takeDiscard') main = `${c.name}: pick a card from the discard buttons below.`;
-    else main = `${c.name}: press Play below when ready.`;
-    extra = c.text;
-  } else if (v.current !== v.you) {
-    main = `It's ${cur.name}'s turn. The proceedings log has the play-by-play.`;
-  } else if (v.phase === 'action') {
-    main = front
-      ? `Your turn. ${front.name} (${front.pts}) is at the front. Click a dirty trick below to rearrange fate — or the big button to depose them as-is.`
-      : 'Your turn, but the line is empty.';
-    if (v.actionsLeft <= 0) main = `No tricks allowed this turn — click Depose ${front ? front.name : ''}.`;
-  } else if (v.phase === 'collect') {
-    main = front ? `Click Depose ${front.name} to take the front of the line.` : 'Click to end your turn.';
+      ? `${c.name} — ${c.dist ? 'choose the distance' : 'review the target'} below.`
+      : `${c.name} — choose a highlighted figure. Scroll the line or use ← →.`;
+    else if (NEED_PLAYER.includes(sel.effect)) main = `${c.name} — choose a highlighted player above.`;
+    else if (sel.order) main = sel.lifted
+      ? 'Choose a numbered position, or move with ← → and press Space to drop.'
+      : 'Pick up a numbered figure with a tap or Space. Review order when ready.';
+    else if (sel.effect === 'twist') main = 'Choose a gold face-up badge to discard it.';
+    else if (sel.effect === 'clerical') main = sel.mine ? 'Pick a rival’s figure to receive.' : 'Pick a figure from your own pile to trade.';
+    else if (sel.effect === 'takeDiscard') main = 'Pick a discarded Action card below.';
+    else main = `Choose Play ${c.name} below to review.`;
+    extra = (spyMoves() ? 'Preview after Erik Prince slips to the back. ' : '') + c.text;
+  } else if (v.current !== v.you) main = `${current}’s turn. Open the Log for recent moves.`;
+  else if (v.phase === 'action' && v.actionsLeft <= 0) main = 'Embargoed. Skip the Action step and depose.';
+  else if (v.phase === 'action' && front?.uid.startsWith('n:judge')) main = 'Unpopular Judge blocks the Action step. Depose the Judge.';
+  else if (v.phase === 'action') main = 'Your turn. Choose a trick or depose the front figure.';
+  else main = v.skipCollect || !front ? 'End your turn and draw.' : `Depose ${front.name} next. Draw is automatic.`;
+  if (!sel && !v.pendingChoice && v.phase !== 'gameover') {
+    if (v.players.some(p => p.faceups.some(c => c.effect === 'callous'))) extra = 'Locked Replies blocks line changes for everyone.';
+    else if (front?.uid === 'n:robespierre') extra = 'Deposing Sam Altman ends this day.';
+    else if (front?.color === 'grey') extra = 'Grey figures can cost points. Check the preview.';
+    else extra = 'Long-press, right-click or press I on a card to inspect.';
   }
-  if (front?.fx && !sel && v.phase !== 'gameover') extra = `Front: ${front.name} — ${front.fx} ` + extra;
-  hint.textContent = main;
-  sub.textContent = extra;
+  $('#hint').textContent = main;
+  $('#hintSub').textContent = extra;
   announce(main);
 }
 
@@ -695,12 +932,14 @@ function renderHints(v) {
 
 let modalReturn;
 function openModal(html, label = 'Tribunal details') {
-  if ($('#modal').hidden) modalReturn = document.activeElement;
+  if ($('#modal').hidden) modalReturn = markFocus();
+  clearToast();
   $('#modalTitle').textContent = label;
   document.querySelector('main').inert = true;
   document.querySelector('header').inert = true;
   $('#modalBody').innerHTML = html;
   $('#modal').hidden = false;
+  $('.modal-card').scrollTop = 0;
   $('#modalClose').focus();
 }
 function closeModal() {
@@ -709,7 +948,8 @@ function closeModal() {
   $('#modalBody').replaceChildren();
   document.querySelector('main').inert = false;
   document.querySelector('header').inert = false;
-  (modalReturn?.isConnected ? modalReturn : $('#helpBtn')).focus({ preventScroll: true });
+  if (decisionTarget() && !modalReturn?.el?.isConnected) focusElement(decisionTarget());
+  else restoreFocus(modalReturn);
 }
 $('#modalClose').addEventListener('click', closeModal);
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
@@ -718,25 +958,26 @@ function inspect(c) {
   const wrap = document.createElement('div');
   wrap.className = 'inspect-card';
   const card = cardEl(c);
+  card.disabled = true;
   card.tabIndex = -1;
   wrap.append(card);
   openModal('', c.name);
   $('#modalBody').append(wrap);
   const p = document.createElement('p');
   p.textContent = c.kind === 'noble'
-    ? `${c.name} — ${c.title}. ${CATEGORIES[c.color].label}. ${c.fx || 'No special effect; the points are the point.'}`
-    : `${c.name}: ${c.text}${c.persistent ? ' (Stays face-up in play.)' : ''}`;
+    ? `${CATEGORIES[c.color].label}. ${card.querySelector('.valuation')?.title || 'The seal shows the value of this figure.'}`
+    : c.persistent ? 'Stays face-up in play.' : 'Discard after use.';
   $('#modalBody').append(p);
 }
 
 let gameOverShownFor = -1;
-function showGameOver(v) {
-  if (gameOverShownFor === v.version) return;
+function showGameOver(v, reopen = false) {
+  if (!reopen && gameOverShownFor === v.version) return;
   gameOverShownFor = v.version;
   const rows = v.players.map((p, i) => ({ ...p, win: v.winners.includes(i) }))
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score || b.pile.length - a.pile.length);
   let html = `<h2>${rows.filter((r) => r.win).map((r) => esc(r.name)).join(' & ')} win${v.winners.length > 1 ? '' : 's'} the Revolution</h2>
-    <p>${esc(v.resultText || '')}</p><table class="score-table"><thead><tr><th>Executioner</th><th>Deposed</th><th>Points</th></tr></thead><tbody>`;
+    <p>${esc(v.resultText || '')}</p><table class="score-table"><thead><tr><th>Player</th><th>Deposed</th><th>Points</th></tr></thead><tbody>`;
   for (const r of rows) html += `<tr><td>${esc(r.name)}${r.win ? ' 👑' : ''}</td><td class="num">${r.pile.length}</td><td class="num">${r.score}</td></tr>`;
   html += '</tbody></table>';
   for (const r of rows) {
@@ -748,16 +989,34 @@ function showGameOver(v) {
 }
 
 const HELP = `<h2>How to play</h2>
-<p>You are a rival liquidator at a very public Tribunal. Over <strong>three days</strong>, figures queue in a line. Each turn is three steps:</p>
+<p>Three days at a satirical Tribunal. The highest score wins. Ties go to the most figures collected. If those counts tie too, share the win.</p>
+<h3>On your turn</h3>
 <ol>
-<li><strong>Dirty trick (optional, at most one).</strong> Click an Action card in your hand, then click its glowing target(s). Tricks shove figures around the line, summon favorites to the front, sabotage rivals, or install lasting bonuses (gold badges under a player).</li>
-<li><strong>Depose.</strong> Click the big button to take the figure at the <em>front</em> of the line into your pile. No choosing — that is what step 1 is for.</li>
-<li><strong>Draw</strong> one Action card. Automatic. No hand limit.</li>
+<li><strong>Action.</strong> Choose a trick, then its highlighted targets. Review the result and Confirm, or Cancel to change it. You normally get one trick. Skip to keep it.</li>
+<li><strong>Depose.</strong> Take the rightmost figure. Select the front or the Depose button, then Confirm. Your preview includes visible chains and score changes. Hidden draws can change the result.</li>
+<li><strong>Draw.</strong> Take one Action automatically, with no hand limit. The line running out ends a day. Hands, piles and face-up effects carry over.</li>
 </ol>
-<p><strong>Scoring.</strong> The medallion is the points. Private Security scores as a set (1/4/9/16/25). Larry Page and Sergey Brin are worth +2 each when held together. Grey figures — The People — are <em>negative</em>: use tricks to dodge them or wish them on rivals. Sam Altman ends the day early, Peter Thiel deposes two, an Unpopular Judge at the front bans tricks outright, and Erik Prince slips to the back whenever any trick is played.</p>
-<p><strong>Winning.</strong> Most points after Day 3. Ties go to whoever deposed the most figures.</p>
-<p><strong>House rulings</strong> (from the design notes): Algorithm Update can interrupt after another player’s Action. The Judge only blocks regular Action plays; Locked Replies also blocks interrupts; while Locked Replies is face-up, <em>nobody</em> may play a trick that moves, adds, removes, or reorders figures in line (that includes Double Indictment Feature and The Mysterious Benefactor); with Numb Public, every grey figure is worth +1; the player who receives The Laid-Off Mascot chooses where he goes next, even straight back to the giver; Fashionably Late IPO discards the arrivals you did not pick. Jamie Dimon and Ken Griffin summon a reinforcement when they <em>enter</em> the line. Bots never read your hand.</p>
-<p>Keys: <strong>1–9</strong> select a trick, <strong>←/→</strong> browse cards or targets, <strong>Space</strong> picks cards for a reorder, <strong>S</strong> skips Action, <strong>Enter</strong> activates the focused control, <strong>Esc</strong> cancels or closes, <strong>H / ?</strong> opens Help, <strong>L</strong> opens the Log, and <strong>,</strong> opens Settings.</p>
+<h3>Controls</h3>
+<p>Tap or click to choose. Scroll the line, players and hand sideways. Long-press or right-click any card to read it. Select a score to see its breakdown.</p>
+<ul>
+<li><strong>1–9</strong> select a trick from left to right. <strong>S</strong> skips the Action step.</li>
+<li><strong>Tab</strong> moves between groups, scores and buttons. <strong>← →</strong> browse cards or legal targets. Press <strong>I</strong> to inspect a focused card.</li>
+<li><strong>Enter</strong> activates the focused control, including Depose, Confirm and private hand reveal. <strong>Escape</strong> cancels or closes.</li>
+<li><strong>Reorder</strong> the numbered figures by tapping to pick up and drop, or use <strong>Space</strong> to pick up, <strong>← →</strong> to move and <strong>Space</strong> to drop. Then Review order and Confirm.</li>
+<li><strong>H</strong> or <strong>?</strong> opens Help, <strong>L</strong> opens the Log, <strong>,</strong> opens Settings.</li>
+</ul>
+<details class="breakdown"><summary>Scoring and symbols</summary>
+<p>The seal shows this figure’s individual value. The “now” figure is the active player’s full score change before triggers. It includes sets and face-up bonuses. Crown, tower, dome, vault and house mark Tech, Media, Politics, Finance and The People. Grey figures usually cost points.</p>
+<p>A chain links set cards. Private Security is worth the number you hold on each card, so the set scores 1, 4, 9, 16 or 25. Larry Page and Sergey Brin earn two extra points each together. The Whistleblower loses one point per grey card including itself. Numb Public replaces each grey value with +1.</p></details>
+<details class="breakdown"><summary>Timing and Locked Replies</summary>
+<p>An Unpopular Judge at the front blocks the Action step. Erik Prince moves to the back before an Action takes effect. The preview uses that order.</p>
+<p>After a rival’s Action and any required choices, the holder of Algorithm Update may shuffle or privately pass. A Judge permits this interrupt. The original player resumes. Locked Replies anywhere on the table blocks line-changing tricks for everyone, including this interrupt.</p>
+<p><strong>Complete blocked list</strong> — ${ACTIONS.filter(c => c.line).map(c => esc(c.name)).join(', ')}.</p>
+<p>Peter Thiel also takes the next figure. Sam Altman ends the day and stops collections. Jamie Dimon and Ken Griffin summon reinforcements on entry. The recipient of the Mascot chooses a rival, even the original giver. Fashionably Late IPO discards unchosen arrivals.</p>
+</details>
+<details class="breakdown"><summary>Action glossary</summary>
+${[...ACTIONS].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<p><strong>${esc(c.name)}</strong> ${esc(c.text)}</p>`).join('')}
+</details>
 <p><button class="btn primary" id="replayTutorial">Replay tutorial</button></p>`;
 
 function help() {
@@ -765,6 +1024,24 @@ function help() {
   $('#replayTutorial').onclick = startTutorial;
 }
 $('#helpBtn').addEventListener('click', help);
+
+function resetTable() {
+  closeModal();
+  clearToast();
+  view = null;
+  sel = null;
+  lastLog = [];
+  confirmation = null;
+  protectUntil = 0;
+  dayShown = 0;
+  gameOverShownFor = -1;
+  renderedVersion = null;
+  roving.clear();
+  $('#homeBtn').textContent = 'Leave game';
+  for (const id of ['hand', 'choice', 'controls', 'log', 'players', 'line', 'hint', 'hintSub', 'srLive', 'coach', 'handoffSummary']) {
+    $('#' + id).replaceChildren();
+  }
+}
 
 function startLocal(next, preserveRoom = false) {
   driver?.es?.close();
@@ -775,21 +1052,19 @@ function startLocal(next, preserveRoom = false) {
     history.replaceState(null, '', localUrl);
   }
   driver = next;
-  view = null;
-  sel = null;
-  closeModal();
-  dayShown = 0;
-  gameOverShownFor = -1;
-  renderedVersion = null;
+  resetTable();
   show('game');
   window.scrollTo(0, 0);
   driver.emit();
 }
 function startTutorial() {
-  returnRoom = driver?.room || returnRoom;
+  if (!tutorial && driver) {
+    if (driver.room) returnRoom = driver.room;
+    else { driver.pause(); returnLocal = { driver, dayShown }; }
+  }
   tutorial = true;
   startLocal(makeSoloDriver(myName(), 1, { lesson: true }), !!returnRoom);
-  if (returnRoom) $('#homeBtn').textContent = 'Return to room';
+  if (returnRoom || returnLocal) $('#homeBtn').textContent = returnRoom ? 'Return to room' : 'Return to game';
 }
 
 function renderCoach(v) {
@@ -797,61 +1072,63 @@ function renderCoach(v) {
   coach.hidden = !tutorial;
   if (!tutorial) return;
   const count = v.players[0].pile.length;
-  let cue = 'Practice day · 6 figures. Regular days start with 12.';
+  let cue = '';
   if (v.day > 1) cue = 'Practice complete. You moved a figure, confirmed a collection, drew automatically and started a new day. Keep playing or start a fresh game.';
-  else if (confirmation) cue += ' Review the consequence, then choose Confirm or Cancel.';
+  else if (confirmation) cue += 'Check the result. Confirm or Cancel.';
   else if (v.current !== 0) cue += ' Citizen Bot now takes its turn. See each draw and collection in the Log.';
   else if (count === 0 && sel?.noble) cue += ' Choose distance 2, then Confirm to move Larry Ellison to the front.';
   else if (count === 0 && sel) cue += ' Choose Larry Ellison in the line.';
   else if (count === 0 && v.line[0]?.uid === 'n:duke') cue += ' Depose Larry Ellison for +3, then Confirm. The draw is automatic.';
-  else if (count === 0) cue += ' The front card costs −1. Choose Posted Through It in your hand (2).';
+  else if (count === 0) cue = 'Practice day · 6 figures instead of 12. Avoid −1. Choose Posted Through It (2) in your hand.';
   else if (count === 1) cue += v.phase === 'action'
-    ? ' Larry joined your pile and you drew a card. Choose Skip Action (S).'
+    ? 'Larry joined your pile. You drew a card. Choose Skip Action (S).'
     : ' Choose Depose Mark Zuckerberg for +4, then Confirm.';
   else if (v.phase === 'action') cue += ' Choose Skip Action (S) and keep your tricks for later.';
   else cue += ' Depose Peter Thiel. His effect also collects the next Private Security card. Open your score to see how Private Security scores.';
-  coach.replaceChildren(cue, btn(v.day > 1 ? 'Start a fresh game' : 'Skip tutorial', 'ghost', () => $('#homeBtn').click()));
+  const exit = returnRoom || returnLocal ? $('#homeBtn').textContent : v.day > 1 ? 'New game' : 'Skip tutorial';
+  coach.replaceChildren(cue, btn(exit, 'ghost', () => $('#homeBtn').click()));
+  announce(cue);
 }
 
-function coverFor(name, reveal) {
+function coverFor(name, events, reveal) {
   closeModal();
   confirmation = null;
   sel = null;
   view = null;
-  for (const id of ['hand', 'choice', 'controls', 'log', 'players', 'line', 'hint', 'hintSub', 'srLive']) $(`#${id}`).replaceChildren();
-  $('#toast').hidden = true;
-  $('#toast').textContent = '';
+  for (const id of ['handCue', 'hand', 'choice', 'controls', 'log', 'players', 'line', 'hint', 'hintSub', 'srLive']) $(`#${id}`).replaceChildren();
+  clearToast();
   screens.game.hidden = true;
   $('#logBtn').hidden = true;
   $('#handoff').hidden = false;
   $('#handoffTitle').textContent = `Pass the device to ${name}`;
+  $('#handoffSummary').textContent = events.join('\n');
   const button = $('#revealSeat');
   button.textContent = `I’m ${name} — show my hand`;
   button.onclick = () => {
     button.onclick = null;
+    protectUntil = performance.now() + 600;
     $('#logBtn').hidden = false;
     reveal();
   };
   button.focus();
+  renderedVersion = null;
   window.scrollTo(0, 0);
 }
 window.addEventListener('blur', () => driver?.cover?.());
 document.addEventListener('visibilitychange', () => { if (document.hidden) driver?.cover?.(); });
 
 function cancelSelection() {
-  if (confirmation) {
-    const returnTo = confirmation.returnTo;
-    confirmation = null;
-    if (sel?.effect === 'rearrange4') sel.order = [];
-    if (returnTo?.isConnected) {
-      renderControls(view);
-      renderCoach(view);
-      if (returnTo.isConnected) returnTo.focus();
-      else $('#controls button')?.focus();
-      return;
-    }
-  } else sel = null;
+  const from = confirmation?.from;
+  const cardId = sel?.uid;
+  if (confirmation) confirmation = null;
+  else sel = null;
   render();
+  if (from) restoreFocus(from);
+  else {
+    showFront();
+    const button = [...$('#hand').children].find(b => b.dataset.card === cardId);
+    focusElement(button || $('#controls .primary'));
+  }
 }
 function openLog() {
   if (!view) return;
@@ -897,13 +1174,9 @@ async function joinRoom(code) {
 }
 
 function enterLobby(room) {
-  $('#homeBtn').textContent = 'Leave game';
+  resetTable();
   returnRoom = null;
   tutorial = false;
-  view = null;
-  dayShown = 0;
-  gameOverShownFor = -1;
-  renderedVersion = null;
   try { sessionStorage.setItem('gr-room', JSON.stringify(room)); } catch { /* private mode */ }
   $('#roomCode').textContent = room.code;
   const url = new URL(location.href);
@@ -955,13 +1228,21 @@ $('#copyLinkBtn').addEventListener('click', async () => {
   $('#copyLinkBtn').textContent = 'Copied';
 });
 $('#homeBtn').addEventListener('click', () => {
-  if (returnRoom) { closeModal(); enterLobby(returnRoom); return; }
+  driver?.pause?.();
+  tutorial = false;
+  if (returnRoom) { enterLobby(returnRoom); return; }
+  if (returnLocal) {
+    resetTable();
+    ({ driver, dayShown } = returnLocal);
+    returnLocal = null;
+    show('game');
+    driver.emit();
+    return;
+  }
   try { sessionStorage.removeItem('gr-room'); } catch { /* private mode */ }
   if (driver?.es) driver.es.close();
   driver = null;
-  view = null;
-  sel = null;
-  closeModal();
+  resetTable();
   const url = new URL(location.href);
   url.searchParams.delete('room');
   history.replaceState(null, '', url);
@@ -969,6 +1250,7 @@ $('#homeBtn').addEventListener('click', () => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
   if (!$('#modal').hidden) {
     if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
     if (e.key === 'Tab') {
@@ -981,7 +1263,7 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
+  clearToast();
   if (e.altKey || e.ctrlKey || e.metaKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   const key = e.key.toLowerCase();
   if (key === 'h' || key === '?') { e.preventDefault(); help(); return; }
@@ -994,22 +1276,35 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (confirmation) return;
-  if (/^[1-9]$/.test(key)) { $('#hand').querySelectorAll('button')[Number(key) - 1]?.click(); return; }
+  if (/^[1-9]$/.test(key)) {
+    const selected = $('#hand').querySelectorAll('button')[Number(key) - 1];
+    focusElement(selected);
+    selected?.click();
+    return;
+  }
   if (key === 's' && myTurn() && view.phase === 'action' && !sel) { $('#controls button')?.click(); return; }
   if (key === 'arrowleft' || key === 'arrowright') {
-    const group = e.target.closest('#hand, #line, #players, #choice');
+    const group = e.target.closest('#hand, #line, #players, #choice, #controls');
     if (!group) return;
     const legal = [...group.querySelectorAll('.targetable')].filter(x => x.matches('button, [role="button"]'));
-    const cards = sel && legal.length ? legal : [...group.querySelectorAll('button, [role="button"]')];
+    const cards = (sel || view.pendingChoice?.yours) && legal.length ? legal : [...group.querySelectorAll('button')];
     if (!cards.length) return;
     const offset = key === 'arrowleft' ? -1 : 1;
     const index = cards.indexOf(e.target);
     e.preventDefault();
+    if (sel?.lifted && group.id === 'line') {
+      const idx = sel.order.indexOf(sel.lifted);
+      moveHeldCard(idx - offset); // the front is on the right
+      render();
+      focusElement([...$('#line').children].find(b => b.dataset.card === sel.lifted));
+      announce(`Position ${sel.order.indexOf(sel.lifted) + 1} from front. Space to drop.`);
+      return;
+    }
     const next = cards[index < 0 ? 0 : (index + offset + cards.length) % cards.length];
     if (group.matches('#line, #hand')) {
       for (const button of group.querySelectorAll('button')) button.tabIndex = button === next ? 0 : -1;
     }
-    next.focus();
+    focusElement(next);
   }
 });
 

@@ -1,47 +1,94 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
 import { createServer } from '../server/server.js';
+
+// A bounding box alone misses cards covered by a sticky hand or clipped
+// by the line's own scrolling viewport. Hit-test the actual painted card.
+async function assertFront(page, { top = false } = {}) {
+  await page.locator('#line .front').waitFor();
+  const geometry = await page.evaluate(async () => {
+    const card = document.querySelector('#line .front');
+    await card.querySelector('img').decode();
+    const r = card.getBoundingClientRect();
+    const hits = [.1, .5, .9].every(x => [.1, .5, .9].every(y =>
+      card.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y))));
+    return { hits, y: scrollY, within: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight &&
+      r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth };
+  });
+  assert.ok(geometry.within, JSON.stringify(geometry));
+  assert.ok(geometry.hits, 'front must receive taps across its face');
+  if (top) assert.equal(geometry.y, 0);
+}
+
+async function checkCards(page) {
+  const errors = await page.evaluate(async () => {
+    const errors = [];
+    for (const c of document.querySelectorAll('.card')) {
+      if (!c.getClientRects().length) continue;
+      if (c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1) errors.push('clipping ' + c.dataset.card);
+      const image = c.querySelector('img');
+      if (!image) continue;
+      await image.decode();
+      if (!image.alt || !c.getAttribute('aria-label').includes(image.alt) ||
+          new URL(image.src).origin !== location.origin) errors.push('image ' + c.dataset.card);
+      if (c.querySelector('.pts').getBoundingClientRect().bottom > image.getBoundingClientRect().top) {
+        errors.push('seal over image ' + c.dataset.card);
+      }
+      if (c.getAnimations({ subtree: true }).length) errors.push('moving portrait ' + c.dataset.card);
+    }
+    return errors;
+  });
+  assert.deepEqual(errors, []);
+}
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const server = createServer().listen(0, '127.0.0.1');
 await once(server, 'listening');
 const url = 'http://127.0.0.1:' + server.address().port;
-const browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
-
+let browser;
 try {
+  browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
   for (const width of [1280, 390]) {
-    const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width === 390 });
+    const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width === 390, isMobile: width === 390 });
     const page = await context.newPage();
     page.setDefaultTimeout(6500);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    if (process.env.PORTRAIT_FIXTURE) {
-      await context.route('**/shared/portraits.js', async route => {
-        const body = await readFile(process.env.PORTRAIT_FIXTURE, 'utf8');
-        await route.fulfill({ contentType: 'text/javascript', body });
-      });
-      await context.route('**/portraits/*.webp', async route => {
-        const basename = new URL(route.request().url()).pathname.split('/').pop();
-        try {
-          const body = await readFile(new URL('../public/portraits/' + basename, 'file://' + process.env.PORTRAIT_FIXTURE));
-          await route.fulfill({ contentType: 'image/webp', body });
-        } catch { await route.abort(); }
-      });
-    }
+    await page.clock.setFixedTime(new Date(72));
     const click = async locator => width === 390 ? locator.tap() : locator.click();
     await page.goto(url);
-    if (process.env.PORTRAIT_FIXTURE) {
-      const portrait = page.locator('#showcase [data-card="n:king"] img');
-      await portrait.waitFor();
-      assert.ok(await portrait.getAttribute('alt'));
-      await page.waitForFunction(() => document.querySelector('#showcase [data-card="n:king"] img').naturalWidth > 0);
-    }
+    await page.locator('#showcase .portrait').first().waitFor();
+    await checkCards(page);
+    assert.deepEqual(await page.evaluate(async () => {
+      const all = Object.values((await import('/shared/portraits.js')).portraits);
+      const paths = new Set(all.map(p => p.src));
+      await Promise.all([...paths].map(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        if (!image.naturalWidth) throw new Error(src);
+      }));
+      return [all.length, paths.size];
+    }), [50, 46]);
+    await click(page.locator('#showcase .card').first());
+    await page.getByRole('dialog', { name: 'Elon Musk' }).waitFor();
+    await checkCards(page);
+    await page.keyboard.press('Escape');
+    await page.locator('#botCount').selectOption('1');
+    await page.evaluate(() => window.scrollTo(0, 409));
+    await click(page.locator('#soloBtn'));
+    await assertFront(page, { top: true });
+    await checkCards(page);
+    await click(page.locator('#controls button', { hasText: 'Depose' }));
+    assert.match(await page.locator('#consequence').textContent(), /grey, -1/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#hand .card').count(), 5);
+    await click(page.locator('#homeBtn'));
     await click(page.locator('#tutorialBtn'));
     await page.locator('#line .front').waitFor();
     assert.equal(await page.locator('#line .front').getAttribute('data-card'), 'n:martyr');
-    const front = await page.locator('#line .front').boundingBox();
-    assert.ok(front.y >= 0 && front.y < 844 && front.x + front.width <= width);
+    await assertFront(page, { top: true });
+    await checkCards(page);
     await page.keyboard.press('s');
     assert.equal(await page.locator('#hand .card').count(), 5);
     if (width === 1280) await page.keyboard.press('2');
@@ -52,6 +99,7 @@ try {
     await click(page.getByRole('button', { name: '1', exact: true }));
     assert.equal(await page.locator('#confirmMove').count(), 0);
     await click(page.getByRole('button', { name: '2', exact: true }));
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'confirmMove');
     await page.keyboard.press('1');
     assert.match(await page.locator('#controls').textContent(), /Posted Through It/);
     await page.keyboard.press('Escape');
@@ -59,6 +107,7 @@ try {
     await click(page.getByRole('button', { name: '2', exact: true }));
     await click(page.locator('#confirmMove'));
     assert.equal(await page.locator('#line .front').getAttribute('data-card'), 'n:duke');
+    await assertFront(page);
     await click(page.locator('#controls button', { hasText: 'Depose' }));
     await click(page.locator('#confirmMove'));
     await page.getByRole('button', { name: 'Skip Action (S)' }).waitFor();
@@ -69,6 +118,7 @@ try {
     await page.getByRole('button', { name: 'Skip Action (S)' }).waitFor();
     await click(page.getByRole('button', { name: 'Skip Action (S)' }));
     await click(page.locator('#controls button', { hasText: 'Depose' }));
+    assert.match(await page.locator('#consequence').textContent(), /Peter Thiel.*Private Security.*\+3/);
     await click(page.locator('#confirmMove'));
     await page.getByRole('dialog', { name: 'Day 1 results' }).waitFor();
     await page.keyboard.press('Escape');
@@ -86,6 +136,7 @@ try {
     assert.equal(await page.locator('#hand .card').count(), 0);
     assert.equal(await page.locator('#log li').count(), 0);
     await click(page.locator('#revealSeat'));
+    await page.waitForTimeout(610);
     const seatLabel = await page.locator('.player-chip.you .p-name').textContent();
     await click(page.locator('#controls button', { hasText: 'Depose' }));
     await click(page.locator('#confirmMove'));
@@ -130,58 +181,58 @@ try {
     await guest.locator('#hand .card').first().waitFor();
     assert.deepEqual(await handIds(guest), guestHand);
     await guest.close();
+    // Use an ordinary seeded deal. The actual engine, manifest and images
+    // are all loaded from the server, with no interception.
     const interrupt = await context.newPage();
     interrupt.setDefaultTimeout(6500);
-    await interrupt.route('**/shared/engine.js', route => route.fulfill({
-      contentType: 'text/javascript',
-      body: `
-        export * from '/shared/engine.js?fixture=original';
-        import { createGame as regularGame } from '/shared/engine.js?fixture=original';
-        export function createGame(options) {
-          const state = regularGame(options);
-          state.current = 0;
-          state.line = ['n:martyr', 'n:regent', 'n:duke'];
-          state.players[0].hand = ['a:buybacks#0', 'a:moderators#0'];
-          state.players[1].hand = ['a:algorithm#0'];
-          return state;
-        }`,
-    }));
+    interrupt.on('pageerror', e => errors.push(e.message));
+    await interrupt.clock.setFixedTime(new Date(159));
     await interrupt.goto(url);
     await interrupt.locator('#nameInput').fill('Opening Seat');
     await interrupt.locator('#localNames').fill('Interrupt Seat');
-    await interrupt.getByRole('button', { name: 'Play on this device' }).click();
-    await interrupt.locator('#revealSeat').click();
-    await interrupt.locator('#hand [data-card="a:buybacks#0"]').click();
-    await interrupt.locator('#controls button', { hasText: 'Play Fountain' }).click();
-    await interrupt.locator('#confirmMove').click();
-    await interrupt.getByRole('heading', { name: 'Pass the device to Interrupt Seat' }).waitFor();
-    assert.equal(await interrupt.locator('#hand .card').count(), 0);
-    await interrupt.locator('#revealSeat').click();
-    await interrupt.getByRole('button', { name: 'Pass interrupt' }).click();
-    await interrupt.locator('#confirmMove').click();
-    await interrupt.getByRole('heading', { name: 'Pass the device to Opening Seat' }).waitFor();
-    assert.equal(await interrupt.locator('#hand .card').count(), 0);
-    await interrupt.locator('#revealSeat').click();
-    await interrupt.locator('#controls button', { hasText: 'Depose' }).waitFor();
-    await interrupt.locator('#homeBtn').click();
-    await interrupt.getByRole('button', { name: 'Play on this device' }).click();
-    await interrupt.locator('#revealSeat').click();
-    await interrupt.keyboard.press('2');
-    assert.equal(await interrupt.evaluate(() => document.activeElement.dataset.card), 'n:duke');
+    await click(interrupt.getByRole('button', { name: 'Play on this device' }));
+    await interrupt.locator('#revealSeat').waitFor();
+    assert.equal(await interrupt.evaluate(() => document.activeElement.id), 'revealSeat');
+    await interrupt.keyboard.press('Enter');
+    await interrupt.locator('#hand [data-card="a:moderators#0"]').waitFor();
+    await interrupt.waitForTimeout(610);
+    const frontId = () => interrupt.locator('#line .front').getAttribute('data-card');
+    assert.equal(await frontId(), 'n:guard');
+    await interrupt.keyboard.press('4');
+    assert.equal(await interrupt.evaluate(() => document.activeElement.dataset.card), 'n:guard');
     await interrupt.keyboard.press('Space');
-    assert.equal(await interrupt.evaluate(() => document.activeElement.dataset.card), 'n:duke');
-    await interrupt.keyboard.press('ArrowRight');
+    await interrupt.keyboard.press('ArrowLeft');
+    assert.equal(await interrupt.evaluate(() => document.activeElement.dataset.card), 'n:guard');
     await interrupt.keyboard.press('Space');
-    await interrupt.keyboard.press('ArrowRight');
-    await interrupt.keyboard.press('Space');
-    await interrupt.locator('#confirmMove').waitFor();
+    assert.equal(await frontId(), 'n:sheriff');
+    const review = interrupt.getByRole('button', { name: 'Review order' });
+    await click(review);
+    assert.match(await interrupt.locator('#consequence').textContent(), /Joe Arpaio, Private Security/);
+    await interrupt.keyboard.press('Escape');
+    await interrupt.keyboard.press('Escape');
+    assert.equal(await frontId(), 'n:guard');
+    assert.equal(await interrupt.locator('.order-slot').count(), 0);
+    assert.equal(await interrupt.evaluate(() => document.activeElement.dataset.card), 'a:moderators#0');
+    await interrupt.keyboard.press('4');
+    await click(interrupt.locator('#line .front'));
+    await click(interrupt.locator('#line [data-card="n:sheriff"]'));
+    await click(review);
     await interrupt.keyboard.press('Enter');
     await interrupt.getByRole('heading', { name: 'Pass the device to Interrupt Seat' }).waitFor();
-    await interrupt.locator('#revealSeat').click();
-    await interrupt.getByRole('button', { name: 'Pass interrupt' }).click();
-    await interrupt.locator('#confirmMove').click();
-    await interrupt.locator('#revealSeat').click();
-    assert.equal(await interrupt.locator('#line .front').getAttribute('data-card'), 'n:duke');
+    assert.equal(await interrupt.locator('#hand .card, #line .card, #choice button').count(), 0);
+    await click(interrupt.locator('#revealSeat'));
+    await interrupt.getByRole('button', { name: 'Pass interrupt' }).waitFor();
+    await interrupt.waitForTimeout(610);
+    await click(interrupt.getByRole('button', { name: 'Pass interrupt' }));
+    await interrupt.keyboard.press('Escape');
+    assert.match(await interrupt.evaluate(() => document.activeElement.textContent), /Pass interrupt/);
+    await interrupt.keyboard.press('Enter');
+    await click(interrupt.locator('#confirmMove'));
+    await interrupt.getByRole('heading', { name: 'Pass the device to Opening Seat' }).waitFor();
+    assert.equal(await interrupt.locator('#hand .card').count(), 0);
+    await click(interrupt.locator('#revealSeat'));
+    await interrupt.locator('#controls button', { hasText: 'Depose' }).waitFor();
+    assert.equal(await frontId(), 'n:sheriff');
     await interrupt.close();
 
     assert.deepEqual(errors, []);
@@ -189,7 +240,7 @@ try {
     console.log(`${width}×844: guided day, cancel/confirm, collection/draw, local privacy, private interrupt/pass/resume, modal keyboard and two-client online refresh passed`);
   }
 } finally {
-  await browser.close();
+  await browser?.close();
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
 }

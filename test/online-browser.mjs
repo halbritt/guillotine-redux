@@ -87,6 +87,11 @@ try {
     assert.equal((await hand(host)).length, 5);
     await guest.close();
     await press(host.getByRole('button', { name: /replace with bot/i }));
+    assert.match(await host.locator('#controls').textContent(), /lose this seat permanently/);
+    await cancel(host);
+    assert.equal(await host.locator('#players .bot').count(), 0);
+    await press(host.getByRole('button', { name: /replace with bot/i }));
+    await confirm(host);
     await host.locator('#players .bot').waitFor();
     await host.locator('#controls button', { hasText: /Skip Action/i }).waitFor();
     assert.deepEqual(errors, []);
