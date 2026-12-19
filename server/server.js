@@ -37,6 +37,7 @@ const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.json': 'application/json; charset=utf-8',
   '.woff2': 'font/woff2',
@@ -52,6 +53,7 @@ function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, {
     ...SECURITY_HEADERS,
+    'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
   });
@@ -120,7 +122,12 @@ async function parseBodyOrReply(req, res) {
   }
 }
 
-export function createServer() {
+// Inject a repeatable deal for local integration tests only. Room clients
+// never supply a seed or learn the order of either deck.
+export function createServer({
+  gameSeed = () => crypto.randomBytes(4).readUInt32BE(0),
+  botDelayMs = BOT_DELAY_MS,
+} = {}) {
   const rooms = new Map();
   // Reap abandoned rooms so state cannot grow without bound: lobbies and
   // finished games after 2h idle, anything after 12h.
@@ -220,7 +227,7 @@ export function createServer() {
       }
       broadcast(room);
       if (acted) scheduleBots(room, chain + 1);
-    }, BOT_DELAY_MS);
+    }, botDelayMs);
     if (typeof room.botTimer.unref === 'function') room.botTimer.unref();
   }
 
@@ -317,17 +324,16 @@ export function createServer() {
       return;
     }
     const players = room.members.map((m) => ({
-      id: m.token,
+      id: `seat-${m.playerIdx}`,
       name: m.name,
       type: 'human',
     }));
     for (let i = 0; i < bots; i += 1) {
       players.push({ id: `bot-${i}`, name: BOT_NAMES[i], type: 'bot' });
     }
-    const seed = crypto.randomBytes(4).readUInt32BE(0);
     let state;
     try {
-      state = createGame({ players, seed });
+      state = createGame({ players, seed: gameSeed() });
     } catch (err) {
       sendJson(res, 400, { error: err.message || 'Could not start game' });
       return;
@@ -347,8 +353,9 @@ export function createServer() {
       return;
     }
     res.writeHead(200, {
+      ...SECURITY_HEADERS,
       'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': 'no-store',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     });
@@ -398,6 +405,10 @@ export function createServer() {
     }
     const idx = member.playerIdx;
     const state = room.state;
+    if (move.version !== undefined && move.version !== state.version) {
+      sendJson(res, 409, { error: 'The table changed. Review the latest turn before confirming.' });
+      return;
+    }
     try {
       switch (move.type) {
         case 'play':
@@ -433,7 +444,18 @@ export function createServer() {
     if (!room.started || !room.state) { sendJson(res, 400, { error: 'Game not started' }); return; }
     const idx = body.playerIdx;
     const p = room.state.players[idx];
-    if (!p || p.type === 'bot') { sendJson(res, 400, { error: 'That seat is not a human seat' }); return; }
+    if (!Number.isInteger(idx) || idx <= 0 || p?.type !== 'human' || room.state.phase === 'gameover') {
+      sendJson(res, 400, { error: 'Choose a human guest in a running game.' });
+      return;
+    }
+    // Once the seat becomes a bot, no refreshed tab or queued move from
+    // the former player can read or act on the bot's hand.
+    room.members = room.members.filter(m => m.playerIdx !== idx);
+    for (const client of room.clients) {
+      if (client.member.playerIdx !== idx) continue;
+      removeClient(room, client);
+      client.res.end('event: replaced\ndata: {}\n\n');
+    }
     p.type = 'bot';
     room.state.version += 1;
     broadcast(room);
@@ -548,7 +570,7 @@ export function createServer() {
       'Content-Type': contentType,
       'Content-Length': stat.size,
     };
-    if (ext === '.html' || ext === '.css' || ext === '.js') headers['Cache-Control'] = 'no-cache';
+    if (['.html', '.css', '.js', '.webp'].includes(ext)) headers['Cache-Control'] = 'no-cache';
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();
@@ -592,6 +614,11 @@ export function createServer() {
     }
   });
 
+  server.on('close', () => {
+    clearInterval(sweep);
+    for (const room of rooms.values()) clearTimeout(room.botTimer);
+    rooms.clear();
+  });
   return server;
 }
 
@@ -599,7 +626,7 @@ const isMain = process.argv[1]
   && import.meta.url === pathToFileURL(fs.realpathSync(path.resolve(process.argv[1]))).href;
 
 if (isMain) {
-  const port = Number.parseInt(process.env.PORT || '8884', 10) || 8884;
+  const port = Number.parseInt(process.env.PORT || '8884', 10);
   const host = process.env.HOST || '127.0.0.1';
   const server = createServer();
   server.listen(port, host, () => {
