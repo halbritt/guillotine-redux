@@ -476,3 +476,24 @@ test('final ties describe the count tiebreak or explicitly name shared winners',
     assert.ok(v.log.includes(v.resultText));
   }
 });
+
+test('bot plans do not depend on the actual RNG, hidden deck order or rival hands', () => {
+  const s = two(1);
+  forceLine(s, ['martyr', 'king', 'duke', 'hero']);
+  const card = giveAction(s, 1, 'algorithm');
+  s.actionDeck.push(...s.players[1].hand.splice(0, s.players[1].hand.length - 1));
+  const visible = viewFor(s, 1);
+  const plays = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const alt = structuredClone(s);
+    alt.seed = seed;
+    alt.nobleDeck.push(...alt.nobleDeck.splice(0, seed));
+    const hidden = [...alt.actionDeck, ...alt.players[0].hand];
+    alt.players[0].hand = hidden.splice(seed, 5);
+    alt.actionDeck = hidden;
+    assert.deepEqual(viewFor(alt, 1), visible);
+    assert.equal(botStep(alt, 1), true);
+    plays.add(alt.actionDiscard.includes(card));
+  }
+  assert.equal(plays.size, 1);
+});

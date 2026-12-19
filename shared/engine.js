@@ -28,7 +28,7 @@ const actionDef = (uid) => ACTION_BY_ID[uid.slice(2, uid.indexOf('#'))];
 export const nobleOf = nobleDef;
 export const actionOf = actionDef;
 
-function buildDecks(state) {
+export function buildDecks(state) {
   const nobles = shuffle(state, NOBLES.map((c) => 'n:' + c.id));
   const acts = [];
   for (const a of ACTIONS) {
@@ -768,6 +768,7 @@ export function viewFor(state, meIdx = null) {
     players: state.players.map((p, i) => ({
       name: p.name, type: p.type, isYou: i === meIdx,
       skipAction: p.skipAction,
+      lastCollected: p.pile.includes(p.lastCollected) ? p.lastCollected : p.pile.at(-1) ?? null,
       handCount: p.hand.length,
       hand: i === meIdx ? p.hand.map((u) => cardView(u, 'action')) : null,
       pile: p.pile.map((uid, j) => {

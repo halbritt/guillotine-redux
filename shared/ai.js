@@ -1,18 +1,39 @@
 // Bot player for Guillotine Redux.
-// Judgement, not cheating: bots use only public information + their own hand
-// (all knowledge comes from the same state a human seat would have). They
-// evaluate candidate Action plays by simulating on a clone and scoring the
-// figure(s) they would then depose.
+// Simulate plays using a possible deal drawn from a seat's view. Copying
+// the live game would let a bot predict random effects and deck draws.
 
 import {
   nobleOf, actionOf, nobleValue, scorePlayer,
-  lineAfterSpy, checkPlay, playAction, endActionPhase, doCollect, resolveChoice,
+  IllegalMove, buildDecks, viewFor, lineAfterSpy, checkPlay, playAction, endActionPhase, doCollect, resolveChoice,
 } from './engine.js';
+
+function estimatePosition(view) {
+  const ids = cards => cards.map(c => c.uid);
+  const { current, phase, version, day, actionsLeft, extraCollects, skipCollect, dayResults } = view;
+  const position = {
+    current, phase, version, day, actionsLeft, extraCollects, skipCollect, dayResults,
+    seed: 1 + version * 5 + view.you, rng: 0,
+    line: ids(view.line), actionDiscard: ids(view.actionDiscard), nobleDiscard: [], log: [],
+    players: view.players.map(p => ({
+      name: p.name, type: p.type, pile: ids(p.pile), faceups: ids(p.faceups),
+      lastCollected: p.lastCollected, skipAction: p.skipAction, hand: ids(p.hand || []),
+    })),
+  };
+  const { nobles, acts } = buildDecks(position);
+  const knownFigures = new Set([...position.line, ...position.players.flatMap(p => p.pile)]);
+  const knownActions = new Set([...position.actionDiscard, ...position.players.flatMap(p => [...p.hand, ...p.faceups])]);
+  position.nobleDeck = nobles.filter(uid => !knownFigures.has(uid)).slice(0, view.nobleDeck);
+  position.actionDeck = acts.filter(uid => !knownActions.has(uid));
+  for (const [i, p] of view.players.entries()) {
+    if (!p.isYou) position.players[i].hand = position.actionDeck.splice(0, p.handCount);
+  }
+  return position;
+}
 
 function collectValue(state, idx) {
   // Estimated points for deposing from the front right now (ignores choices).
-  const pile = [...state.players[idx].pile];
-  let value = 0;
+  const player = state.players[idx];
+  const pile = [...player.pile];
   let left = 1 + state.extraCollects;
   let at = 0;
   while (left > 0 && at < state.line.length) {
@@ -20,18 +41,10 @@ function collectValue(state, idx) {
     left -= 1;
     if (nobleOf(uid).effect === 'collectNext') left += 1;
     pile.push(uid);
-    value = pile.reduce((s, u) => s + oneValue(state, idx, u, pile), 0);
+    if (nobleOf(uid).effect === 'endDay') break;
   }
-  const before = state.players[idx].pile.reduce(
-    (s, u) => s + oneValue(state, idx, u, state.players[idx].pile), 0);
-  return value - before;
-}
-
-function oneValue(state, idx, uid, pile) {
-  const d = nobleOf(uid);
-  const hasIndifferent = state.players[idx].faceups.some((u) => actionOf(u).kind === 'indifferent');
-  if (hasIndifferent && d.color === 'grey') return 1;
-  return nobleValue(uid, pile);
+  const projected = { players: [{ ...player, pile }] };
+  return scorePlayer(projected, 0).total - scorePlayer(state, idx).total;
 }
 
 function leaderIdx(state, except) {
@@ -128,19 +141,23 @@ function sideValue(state, idx, cardUid, payload) {
   }
 }
 
-function choosePlay(state, idx) {
+function choosePlay(view) {
+  const idx = view.you;
+  const state = estimatePosition(view);
   const base = state.skipCollect ? 0 : collectValue(state, idx);
   let best = null;
   let bestGain = 0.55; // threshold: don't burn cards for crumbs
   for (const cardUid of state.players[idx].hand) {
     for (const payload of candidates(state, idx, cardUid)) {
-      try { checkPlay(structuredClone(state), idx, cardUid, payload); } catch { continue; }
-      const sim = structuredClone(state);
-      let after;
       try {
-        playAction(sim, idx, cardUid, payload);
-        after = sim.skipCollect ? 0 : collectValue(sim, idx);
-      } catch { continue; }
+        checkPlay(state, idx, cardUid, payload);
+      } catch (err) {
+        if (err instanceof IllegalMove) continue;
+        throw err;
+      }
+      const sim = structuredClone(state);
+      playAction(sim, idx, cardUid, payload);
+      const after = sim.skipCollect || sim.current !== idx ? 0 : collectValue(sim, idx);
       const gain = after - base + sideValue(state, idx, cardUid, payload);
       if (gain > bestGain) { bestGain = gain; best = { cardUid, payload }; }
     }
@@ -179,7 +196,7 @@ export function botStep(state, idx) {
   }
   if (state.current !== idx) return false;
   if (state.phase === 'action') {
-    const play = choosePlay(state, idx);
+    const play = state.actionsLeft ? choosePlay(viewFor(state, idx)) : null;
     if (play) {
       playAction(state, idx, play.cardUid, play.payload);
     } else {
