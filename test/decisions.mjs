@@ -92,6 +92,29 @@ try {
     assert.match(await loc('#modalBody').innerText(), /Numb Public/);
     await cancel();
 
+    // The pair shares a similar prop. Its two printed names should be
+    // visible in the pile without opening each card.
+    await start(554, true);
+    for (let i = 0; i < 3; i++) {
+      await click('#controls .primary');
+      if (i === 2) await consequence(/Larry Page.*\+6/);
+      await confirm();
+      await reveal();
+    }
+    const pair = page.locator('[data-seat="0"] .mini');
+    assert.deepEqual(await pair.locator('.cname').allTextContents(), ['Sergey Brin', 'Larry Page']);
+    assert.deepEqual(await pair.locator('.pts').allTextContents(), ['4', '4']);
+    assert.ok(await pair.evaluateAll(cards => cards.every(card => {
+      const text = card.querySelector('.cname');
+      const frame = card.getBoundingClientRect();
+      const name = text.getBoundingClientRect();
+      return name.height > 0 && name.left >= frame.left && name.right <= frame.right &&
+        name.bottom <= frame.bottom && text.scrollWidth <= text.clientWidth + 1;
+    })));
+    await click('[data-seat="0"] .scoreBtn');
+    assert.match(await loc('#modalBody').innerText(), /Ada.*8 points/);
+    await cancel();
+
     await start(64);
     await click('#controls .primary');
     await consequence(/Sam Altman.*End the day/);

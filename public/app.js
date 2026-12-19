@@ -260,7 +260,7 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
     const quote = c.value != null && view ? view.players[view.current] : null;
     const transfer = id === 'clown';
     const effect = quote && c.color === 'grey' && quote.faceups.some(f => f.effect === 'indifferent')
-      ? 'Numb Public makes this grey figure worth +1.' + (transfer ? ' Pass it to a rival.' : '')
+      ? 'Numb Public gives +1.' + (transfer ? ' Pass it to a rival.' : '')
       : c.fx;
     const total = quote ? (transfer ? 'Pass on' : signed(c.gain) + ' now') : '';
     const pointLabel = `${points} point${Math.abs(points) === 1 ? '' : 's'}`;
@@ -585,7 +585,7 @@ function renderHand(v) {
           const front = v.line[0];
           if (lock) { fail('Locked Replies blocks tricks that change the line. Choose another card or Skip Action.'); return; }
           if (v.current !== v.you) fail(`It is ${v.players[v.current].name}'s turn. You will be prompted when it is yours — the log has the play-by-play.`);
-          else if (front && front.fx.startsWith('No Action')) fail(`${front.name} (Unpopular Judge) is at the front — no Action cards may be played. Click Depose instead.`);
+          else if (judge) fail(`${front.name} (Unpopular Judge) is at the front — no Action cards may be played. Choose Depose instead.`);
           else if (v.phase === 'collect') fail('Your trick step is spent (one Action per turn). Click Depose to take the front figure.');
           else if (v.actionsLeft <= 0) fail('No Action card this turn — you were Embargoed, or your one trick is spent. Click Depose.');
           else inspect(c);
@@ -952,6 +952,7 @@ function closeModal() {
   if ($('#modal').hidden) return;
   $('#modal').hidden = true;
   $('#modalBody').replaceChildren();
+  $('#modalTitle').textContent = '';
   document.querySelector('main').inert = false;
   document.querySelector('header').inert = false;
   if (decisionTarget() && !modalReturn?.el?.isConnected) focusElement(decisionTarget());

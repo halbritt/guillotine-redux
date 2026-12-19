@@ -140,6 +140,10 @@ try {
     await page.getByRole('button', { name: 'Skip Action (S)' }).waitFor();
     assert.equal(await page.locator('#hand .card').count(), 5);
     await suggested('#controls .ghost');
+    const mini = page.locator('.player-chip.you .mini').first();
+    assert.equal(await mini.locator('.cname').isVisible(), true);
+    assert.equal(await mini.locator('.cname').textContent(), 'Larry Ellison');
+    await checkCards(page);
     await click(page.getByRole('button', { name: 'Skip Action (S)' }));
     await click(page.locator('#controls button', { hasText: 'Depose' }));
     await click(page.locator('#confirmMove'));
@@ -167,10 +171,15 @@ try {
     assert.equal(await page.locator('#hand .card').count(), 0);
     await click(page.locator('#revealSeat'));
     await page.locator('#hand .card').first().waitFor();
+    await page.locator('#hand .card').first().press('i');
+    await page.getByRole('dialog').waitFor();
+    assert.ok(await page.locator('#modalTitle').textContent());
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await page.locator('#revealSeat').waitFor();
     assert.equal(await page.locator('#hand .card').count(), 0);
     assert.equal(await page.locator('#log li').count(), 0);
+    assert.equal(await page.locator('#modalTitle').textContent(), '');
+    assert.equal(await page.locator('#modalBody').textContent(), '');
     await click(page.locator('#revealSeat'));
     await page.waitForTimeout(610);
     const seatLabel = await page.locator('.player-chip.you .p-name').textContent();

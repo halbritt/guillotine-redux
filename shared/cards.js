@@ -46,23 +46,23 @@ export const NOBLES = [
   N('governor', 'Greg Abbott', 'The Governor', 'green', 4),
   N('mayor', 'Eric Adams', 'The Mayor', 'green', 3),
   N('councilman', 'Joe Manchin', 'The Swing Councilman', 'green', 3),
-  N('judge', 'Clarence Thomas', 'Unpopular Judge', 'green', 2, 'blockFront', 'No Action in step 1 while at the front. Interrupts are allowed.'),
-  N('judge2', 'Samuel Alito', 'Unpopular Judge', 'green', 2, 'blockFront', 'No Action in step 1 while at the front. Interrupts are allowed.'),
+  N('judge', 'Clarence Thomas', 'Unpopular Judge', 'green', 2, 'blockFront', 'At front, blocks Step 1. Replies allowed.'),
+  N('judge2', 'Samuel Alito', 'Unpopular Judge', 'green', 2, 'blockFront', 'At front, blocks Step 1. Replies allowed.'),
   N('tax', 'Grover Norquist', 'Keeper of Loopholes', 'green', 2),
   N('landlord', 'Stephen Ross', 'The Land Lord', 'green', 2),
   N('rival', 'Ron DeSantis', 'Rival Executioner', 'green', 1, 'collectDeckTop', 'Also depose the top figure from the deck.'),
   N('sheriff', 'Joe Arpaio', 'The Sheriff', 'green', 1),
   N('sheriff2', 'David Clarke', 'The Sheriff', 'green', 1),
   // Red — Finance, Property & Private Muscle (11)
-  N('guard', 'Private Security', 'Detail', 'red', 'guards', null, 'Each is worth the number of Security Details you hold.'),
-  N('guard2', 'Private Security', 'Detail', 'red', 'guards', null, 'Each is worth the number of Security Details you hold.'),
-  N('guard3', 'Private Security', 'Detail', 'red', 'guards', null, 'Each is worth the number of Security Details you hold.'),
-  N('guard4', 'Private Security', 'Detail', 'red', 'guards', null, 'Each is worth the number of Security Details you hold.'),
-  N('guard5', 'Private Security', 'Detail', 'red', 'guards', null, 'Each is worth the number of Security Details you hold.'),
-  N('spy', 'Erik Prince', 'Master of Mercenaries', 'red', 4, 'spy', 'Slips to the back whenever an Action card is played.'),
-  N('general', 'Jamie Dimon', 'General of the Banks', 'red', 4, 'addNobleBack', 'Add a figure from the deck to the back of the line.'),
+  N('guard', 'Private Security', 'Detail', 'red', 'guards', null, 'Each scores your Security count.'),
+  N('guard2', 'Private Security', 'Detail', 'red', 'guards', null, 'Each scores your Security count.'),
+  N('guard3', 'Private Security', 'Detail', 'red', 'guards', null, 'Each scores your Security count.'),
+  N('guard4', 'Private Security', 'Detail', 'red', 'guards', null, 'Each scores your Security count.'),
+  N('guard5', 'Private Security', 'Detail', 'red', 'guards', null, 'Each scores your Security count.'),
+  N('spy', 'Erik Prince', 'Master of Mercenaries', 'red', 4, 'spy', 'Moves to the back on every Action.'),
+  N('general', 'Jamie Dimon', 'General of the Banks', 'red', 4, 'addNobleBack', 'On entry, add one to the back.'),
   N('colonel', 'Stephen Schwarzman', 'Colonel of Buyouts', 'red', 3),
-  N('captain', 'Ken Griffin', 'Captain of the Citadel', 'red', 2, 'addNobleBack', 'Add a figure from the deck to the back of the line.'),
+  N('captain', 'Ken Griffin', 'Captain of the Citadel', 'red', 2, 'addNobleBack', 'On entry, add one to the back.'),
   N('lieutenant', 'David Solomon', 'Lieutenant of Leverage', 'red', 2),
   N('lieutenant2', 'Larry Fink', 'Lieutenant of Index Funds', 'red', 2),
   // Grey — The People (7, negative; never real names)
@@ -144,4 +144,3 @@ export const ACTIONS = [
 export const NOBLE_BY_ID = Object.fromEntries(NOBLES.map((c) => [c.id, c]));
 export const ACTION_BY_ID = Object.fromEntries(ACTIONS.map((c) => [c.id, c]));
 export const TOTAL_ACTIONS = ACTIONS.reduce((s, c) => s + (c.copies || 1), 0);
-

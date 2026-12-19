@@ -284,6 +284,7 @@ footer.note a { color: var(--gold); }
 .player-chip.you .p-name::after { content: " (you)"; font-size: .8em; color: #733311; }
 .player-chip :is(.pile-row, .badge, .faceups, .target-player) { grid-column: 1/-1; }
 .player-chip > .pile-row { margin: 0 -.25rem -.25rem; }
+.player-chip .card.mini[data-card="n:tragic"] .cname { font-size: .73rem; }
 .faceups { padding: .25rem; }
 .badge { min-height: 2rem; padding: .15rem .45rem; border: 1px solid var(--ink); border-radius: 6px; font-size: .82rem; background: #fff5d3; }
 .faceups .badge { flex: none; background: var(--gold-light); }
@@ -338,6 +339,10 @@ footer.note a { color: var(--gold); }
   font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: .17rem .12rem;
 }
 .ctitle { display: none; }
+.line .card:not(:has(.fx)) .ctitle {
+  display: block; margin-block: auto; padding-top: .26rem;
+  color: #50412b; font: italic .86rem/1.14 var(--serif); text-wrap: balance;
+}
 .card .fx { font-size: .84rem; line-height: 1.24; padding: .32rem .08rem .1rem; }
 .card.c-purple { --cat: #652d87; border-style: double; border-width: 4px; border-radius: 13px; }
 .card.c-blue { --cat: #195096; border-radius: 5px; }
@@ -356,9 +361,11 @@ footer.note a { color: var(--gold); }
 .valuation { margin-top: auto; color: #453211; border-top: 1px solid #b79546; padding-top: .15rem; font-size: .8rem; font-weight: 700; }
 .line .card:has(.valuation)::after { margin-top: .2rem; }
 .order-slot { font-size: .9rem; font-weight: 800; color: var(--ink); }
-.card.mini { --coin: 1.44rem; width: 60px; padding: 2px; border-width: 2px; }
+.card.mini { --coin: 1.44rem; width: 5.2rem; padding: .16rem; border-width: 2px; }
+.mini .portrait { width: 60px; align-self: center; }
+.mini .cname { font-size: .79rem; margin: .18rem 0 .04rem; text-wrap: balance; }
 .mini .glyph { width: 1.1rem; height: 1.1rem; }
-.mini .cname, .mini .fx, .mini .cat { display: none; }
+.mini .fx, .mini .cat { display: none; }
 .card.action-card {
   --cat: #334155; background: #eaf1fa; padding: .4rem; width: clamp(9.7rem, 12.4vw, 12rem);
   box-shadow: inset 0 0 0 2px #eef2f7, inset 0 0 0 3px #91a1b6; text-align: left;
@@ -475,7 +482,7 @@ body:has(.modal:not([hidden])) { overflow: hidden; }
 
 /* ---------- Responsive ---------- */
 @media (min-width: 981px) {
-  .player-chip:has(.pile-row) { grid-template-columns: minmax(6.4rem, 1fr) auto minmax(4.4rem, 1.5fr); flex-basis: 16rem; }
+  .player-chip:has(.pile-row) { grid-template-columns: minmax(6.4rem, 1fr) auto minmax(5.8rem, 1.5fr); flex-basis: 17.6rem; }
   .player-chip > .pile-row { grid-column: 3; grid-row: 1/3; margin: -.35rem -.24rem -.35rem 0; }
   .hand .action-card { width: max(9.7rem, calc((100% - 2.2rem) / 5)); }
 }
