@@ -1,0 +1,622 @@
+{
+  "source": "Generated with OpenAI ImageGen for Guillotine Redux. Static original illustrations. No external art or photographs.",
+  "press": "Square 1:1 editorial spot illustration. A single original, recognizable caricature in a satirical deck about the public costumes of power. No text anywhere. A modern press portrait filtered through a grand eighteenth-century court and a two-colour linocut. Thick confident almost-black ink contours, sparse engraved hatching only in shadows, broad flat screen-printed blocks, warm ivory paper, natural skin tones and amber gold highlights. A single large flat coloured sun disc on ivory behind the head, a few fine radial lines inside the disc. Keep the corners clean and pale. No other background. Tight bust composition. The subject's large head sits very slightly left of centre, expressive eyes directed at the viewer, entirely visible hair and face, little shoulders with clothes continuing right to the bottom edge. Aim for 65 percent of the square occupied by the head. A single oversized emblem fills the lower right quadrant, beside the face and clear of it, no hands, distinct silhouette, legible even at 60 pixels. Sharp expressive linework and a sly, dignified expression. Exaggerate the public costume and pose only, use a faithful recognizable face without distorting anatomy. No labels, letters, numbers, logo, border, seal, watermark, other people, harm, weapons or photograph.",
+  "newsprint": "Square 1:1 editorial spot illustration. A single entirely fictional adult worker in a modern newspaper linocut portrait. Use ONLY black and white matte newsprint in neutral shades of grey, completely grayscale. NO gold, no colour or sepia, no royal costumes, no jewelry. Thick confident black ink contours, sparse engraved hatching only in shadows, broad flat blocks and a pale paper background. One large dark grey sun disc behind the head with a few fine radial lines. Tight bust composition. A large head just left of centre, expressive eyes looking directly at the viewer, face and hair in clear view. Shoulders continue to the bottom edge. Aim for 65 percent of the square occupied by the head. A single oversized emblem fills the lower right quadrant, beside the face and clear of it. No hands, distinct silhouette legible at 60 pixels. Warm, dignified and resolute, on the worker's side. Respectful natural features. No recognizable people, celebrity likeness, labels, letters, numbers, logo, border, seal, watermark, other people, harm, weapons or photograph.",
+  "palette": {
+    "purple": "The court accent and disc are imperial violet and lavender.",
+    "blue": "The court accent and disc are rich cobalt and cornflower blue.",
+    "green": "The court accent and disc are deep emerald and jade green.",
+    "red": "The court accent and disc are vermilion and cherry red."
+  },
+  "styleInstruction": "Use the supplied illustration as the print style, sizing and framing reference only. Draw the new subject and emblem above in that same visual language. Do not repeat the reference person's likeness or props.",
+  "styleSources": {
+    "king": {
+      "sourceFile": "exec-68c31b4c-7d16-4237-86df-b27a2d05962a.png",
+      "sourceSha256": "ac6d01af1009d8369a0d2dbb05c6cb25fd80351bd476972911fbe3748f7bfc7b"
+    }
+  },
+  "pictures": {
+    "king": {
+      "cards": [
+        "king"
+      ],
+      "name": "Elon Musk",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Tech entrepreneur Elon Musk in a black launch jacket with an absurdly regal violet ermine collar, chin raised as if surveying orbit. The emblem is an upright silver and gold retro spaceship with a bright orange flame.",
+      "styleReference": null,
+      "sourceFile": "exec-68c31b4c-7d16-4237-86df-b27a2d05962a.png",
+      "sourceSha256": "ac6d01af1009d8369a0d2dbb05c6cb25fd80351bd476972911fbe3748f7bfc7b",
+      "webpSha256": "21fac6e8674f95b1b1df06a5d818a28c36f5b63b823f261057217369a224db96"
+    },
+    "marie": {
+      "cards": [
+        "marie"
+      ],
+      "name": "Jeff Bezos",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Tech entrepreneur Jeff Bezos in a dark navy blazer and high court collar faced with folded violet packing paper and gold shipping cord. Open keynote grin, head tilted lightly toward the prop. The emblem is one big cube-shaped brown cardboard parcel tied with a wide bright gold ribbon, absolutely blank.",
+      "styleReference": "king",
+      "sourceFile": "exec-7a04d0d0-3229-464f-9c19-64437fb534ab.png",
+      "sourceSha256": "56535f646d2f54b317bb93e2f94b6d53c2902535e2eb571a0455a66d652a2c28",
+      "webpSha256": "592296792906a431f8e3d30f29715e3ae9a2e0a9ddba96ff733b1d2699f08d1b"
+    },
+    "regent": {
+      "cards": [
+        "regent"
+      ],
+      "name": "Mark Zuckerberg",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Tech founder Mark Zuckerberg in his dark charcoal crewneck T-shirt, with a broad ornamental gold chain and violet baroque mantle. Fresh curled hair, calm and straight-on. The emblem is one large futuristic white virtual-reality headset with an inky visor, seen in three-quarter view, not worn.",
+      "styleReference": "king",
+      "sourceFile": "exec-46cafe7e-15b5-46ad-be6f-81a52f3e0a90.png",
+      "sourceSha256": "5700234dc56adc821db06e73ed62334f4cdb2b94cba81ed467ea3541200d1ed2",
+      "webpSha256": "42d1df3d50442af3945a4adc8d9e23ea6c79552e24878434e00731f67f8800c8"
+    },
+    "robespierre": {
+      "cards": [
+        "robespierre"
+      ],
+      "name": "Sam Altman",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Tech executive Sam Altman in a plain open-neck grey T-shirt and high violet velvet collar embroidered with gold circuits, leaning forward with a knowing, expectant look. The emblem is a single large square gold retro robot head with two black circular eyes and an antenna.",
+      "styleReference": "king",
+      "sourceFile": "exec-36d074be-c19a-443a-ae34-c1ec1a42a4ff.png",
+      "sourceSha256": "189662b3926d6cf9c3be77aa9d949877b4d5fd5547dd2e81a1cd35ddc754813c",
+      "webpSha256": "401777b921016371ab8d683e51df02728b1da8f083139c53dd783027d79a0c51"
+    },
+    "duke": {
+      "cards": [
+        "duke"
+      ],
+      "name": "Larry Ellison",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Database entrepreneur Larry Ellison, with his familiar neat goatee and windswept dark hair, in a black sailing jacket with a high violet admiral's collar and extravagant gold braiding. Head cocked like the winner of a regatta. The emblem is a single tiny yacht with a dark hull and two large ivory sails, outlined in gold.",
+      "styleReference": "king",
+      "sourceFile": "exec-ed187e20-dab9-49b9-8002-541931d39066.png",
+      "sourceSha256": "16e0cc311a9fd2f2b2b50d1f426c7f2e2f749f9eaf9397cc316a5dc4c9e71c35",
+      "webpSha256": "1053d681b184025ecbbe7f68b28f59e6b2c00b0db7dd7167d6d2bd3299f431e8"
+    },
+    "baron": {
+      "cards": [
+        "baron"
+      ],
+      "name": "Bill Gates",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Tech founder Bill Gates in his familiar dark rectangular glasses and wool crewneck sweater, worn over a violet courtly robe with a white ermine ruff. Quizzical, amiable expression. The emblem is one upright, arched, gilded palace window with pale blue panes and two open shutters, deliberately asymmetrical. No corporate symbols of any kind.",
+      "styleReference": "king",
+      "sourceFile": "exec-dbae3dfb-6660-4ed3-ab8e-107cf112c092.png",
+      "sourceSha256": "f5177459b23165f8bda9b8ac1e094a10095073fa3f42973e90d169af273af9ea",
+      "webpSha256": "eea5d1cd2cfa90b5cbf864a9b044d771b92e4bb62162a76e445f9eeae2d0e92e"
+    },
+    "count": {
+      "cards": [
+        "count"
+      ],
+      "name": "Larry Page",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Search co-founder Larry Page, today's dark wavy hair touched with silver, in an open-necked white shirt and violet court coat with gold floral brocade. Smile, three-quarter view facing right. The emblem is one giant gold-rimmed magnifying glass with a violet handle pointing down toward the right corner. Empty light blue lens, with a bright reflection.",
+      "styleReference": "king",
+      "sourceFile": "exec-cdbed33d-75d8-43f8-9ba4-1e8e19951367.png",
+      "sourceSha256": "f7af05340a7dd4bb5e66390b68d72b4496836d965ee61e64f88b524167655ee1",
+      "webpSha256": "da14556102b999e245227073e39d5c47a0238b26117c17f9a094e2fc406f6f29"
+    },
+    "countess": {
+      "cards": [
+        "countess"
+      ],
+      "name": "Sergey Brin",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Search co-founder Sergey Brin, with his dark curls and short silver-flecked beard, in a black T-shirt and violet court coat with gold floral brocade. Smile, three-quarter view facing left. The emblem is one giant gold-rimmed magnifying glass with a violet handle pointing down and left, its pale blue lens at top right. No eyewear.",
+      "styleReference": "king",
+      "sourceFile": "exec-46b3c2d7-0344-4396-8595-3d9a09a7b241.png",
+      "sourceSha256": "ba7d7d9e08d4d2178fc64488831bcba7959fd9803658ea6e27fc155e526a4e7a",
+      "webpSha256": "6ace37f6cb7423b5e28824b45eee93f257fe4a1d4ca7f2e7e3ecafb2732d32cb"
+    },
+    "lord": {
+      "cards": [
+        "lord"
+      ],
+      "name": "Jensen Huang",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Chip executive Jensen Huang, smiling onstage in his trademark black leather jacket and glasses. Turn the jacket into a gilded imperial coronation robe with a high flared leather collar, violet lining. The emblem is a big black square computer chip, with a simple golden square core and thick bright gold pins sticking out on all four sides. No markings.",
+      "styleReference": "king",
+      "sourceFile": "exec-362d8f6e-4d9d-4201-8342-a000e8778ede.png",
+      "sourceSha256": "9ce9ba2a898dcfc7aef81491955135c00b1a7af9be71bcf234a1e1dfcc0052d7",
+      "webpSha256": "c684da9e4869dc570aaae96f436ef2a3d5ad3260863656599cafd7215d3bcb67"
+    },
+    "lady": {
+      "cards": [
+        "lady"
+      ],
+      "name": "Sheryl Sandberg",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Tech executive Sheryl Sandberg in an elegant sleeveless dark dress and a broad violet court sash with gold filigree. Familiar dark shoulder-length bob. Leaning in like a keynote speaker. The emblem is one single thick gold upward-trending zigzag arrow, outlined in black and pointing to the top right. No chart or digits.",
+      "styleReference": "king",
+      "sourceFile": "exec-94196a46-eaf9-489f-a815-dbe68950d7bf.png",
+      "sourceSha256": "cef1b7e600fd62b48a997a83c0fe601bb7108461c470851651ffae11e2674dec",
+      "webpSha256": "f67e1ead47dcebdc44130c2bd64421cd9de05aa165a42a174e2206de26f57131"
+    },
+    "fast": {
+      "cards": [
+        "fast"
+      ],
+      "name": "Peter Thiel",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Tech investor Peter Thiel in a dark blazer and open-necked shirt with a windswept violet cape and gold neck clasp. Leaning forward urgently in mid-stride, intent gaze. The emblem is one tiny floating desert island of golden sand with a single jaunty green palm tree, above a blue wave.",
+      "styleReference": "king",
+      "sourceFile": "exec-3f6aae4c-9d0e-4a03-8994-399289d025e7.png",
+      "sourceSha256": "1c59b06ead88f63ea12c9a7f73f126881a203b8e4ba68a60362cddb553d009d7",
+      "webpSha256": "f776e805b8cbd78fd02d912f781e03dabebac0e7825ba2b7e9d2bc3fbc5142a4"
+    },
+    "waiting": {
+      "cards": [
+        "waiting"
+      ],
+      "name": "Sundar Pichai",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Tech executive Sundar Pichai, with his black rectangular glasses and neatly trimmed beard. A soft casual charcoal zip jacket under an improbably ornate violet velvet sash with gold trim. A patient, measured smile. The emblem is one large classic black leather executive briefcase with a prominent handle and gleaming gold latch, seen from the front.",
+      "styleReference": "king",
+      "sourceFile": "exec-702f0551-e97f-482e-9a10-2c96b55d8014.png",
+      "sourceSha256": "0885cfd4da34a720e8e26ab575381dee4ddc4efa0104cbca5504fed268c75693",
+      "webpSha256": "99b241bccd2df6f6c8906487c43c38685ddef5dfca572c2cfe8749c9adb87dc7"
+    },
+    "cartographer": {
+      "cards": [
+        "cartographer"
+      ],
+      "name": "Jack Dorsey",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Tech founder Jack Dorsey, with his long untrimmed beard, wavy hair and nose ring, wearing a simple black hooded sweatshirt underneath a court cartographer's violet cape trimmed with gold. Meditative gaze. The emblem is a large round pocket compass with a golden rim and a single stark red and white compass needle. Blank compass face with no letters or markings.",
+      "styleReference": "king",
+      "sourceFile": "exec-e9ea2ed2-f8c0-49e9-94f3-c67ec0a3071e.png",
+      "sourceSha256": "f0d9a7672c2a4f0cd5fef014db549a9ef15b2f5c1b4913efaa0ab41692d1a471",
+      "webpSha256": "3b4da3590bdbcd02aead39cf4a78276c495bf25366ca2a81149418ee72b2d0c4"
+    },
+    "coiffeur": {
+      "cards": [
+        "coiffeur"
+      ],
+      "name": "Adam Neumann",
+      "color": "purple",
+      "kind": "likeness",
+      "brief": "Coworking entrepreneur Adam Neumann, long loose dark wavy shoulder-length hair, in a relaxed charcoal tee and sweeping violet velvet coat trimmed with gold. Enthusiastic smile, head tilted in a visionary pose. The emblem is a single pair of oversized gold-looped silver hairdresser's scissors, slightly open and pointing directly upward, to the right away from his face.",
+      "styleReference": "king",
+      "sourceFile": "exec-89eea75e-a45a-4fc0-b802-58172d5264dc.png",
+      "sourceSha256": "29639c133070a28c2696d9bf2234697a70cb6d1d4a07e729c10981eed50ff05d",
+      "webpSha256": "89110f810ff62ea8bcab34054fd1f33400e890fdb63559c4df0d8916e9378add"
+    },
+    "pissboy": {
+      "cards": [
+        "pissboy"
+      ],
+      "name": "Chief of Staff",
+      "color": "purple",
+      "kind": "generic",
+      "brief": "An entirely fictional chief of staff. An alert, courteous adult woman with short black curls, round glasses, a crisp business collar and a violet courtier's tailcoat fastened with tiny brass buttons. Nothing resembling a well-known person. The emblem is one upright blank spiral-bound desk calendar, with two gilded wire loops and a simple violet grid without any numbers.",
+      "styleReference": "king",
+      "sourceFile": "exec-52e769fc-3d77-488a-a2fb-f69ed405415e.png",
+      "sourceSha256": "746a10501b9614f619162c2950962985053058f55dc3aabdb475315a74dd1566",
+      "webpSha256": "8eef035c7dab3204d5e89a0d4b620e0fd9fc9bc81e32db1bb880c991f7f93ac0"
+    },
+    "cardinal": {
+      "cards": [
+        "cardinal"
+      ],
+      "name": "Rupert Murdoch",
+      "color": "blue",
+      "kind": "likeness",
+      "brief": "Media proprietor Rupert Murdoch, with thinning white hair, dark rectangular eyeglasses and a faint wry smile. A formal pinstripe business suit with an enormous high turned-up cobalt velvet collar and a fine chain of gilded cable links. The emblem is one large upward-tilted golden satellite dish with a single central receiver, no other elements.",
+      "styleReference": "king",
+      "sourceFile": "exec-43ac8b3b-8d45-41b1-9eae-13ceb3d42aaf.png",
+      "sourceSha256": "4728ed46029bfc12df155f93b408273e2b3200e024f5e556f726419d883fdc8b",
+      "webpSha256": "1067a2cf95a3addc6e81f4bdc792e2af77e2d333383560c96316e8546c726a32"
+    },
+    "archbishop": {
+      "cards": [
+        "archbishop"
+      ],
+      "name": "Joe Rogan",
+      "color": "blue",
+      "kind": "likeness",
+      "brief": "Podcaster Joe Rogan leaning in to speak. A solid black crew-neck T-shirt and theatrically elaborate cobalt blue mantle with gold cable piping. The emblem is one large upright classic silver broadcast microphone on a short gold stand, heavy black grille, no writing or branding.",
+      "styleReference": "king",
+      "sourceFile": "exec-48195fbe-ca1b-40b6-9e20-8c691af87b76.png",
+      "sourceSha256": "c48f3cc1633ff096011bcd3e7572584047a8efc9cd59aceb97deb0e96943491f",
+      "webpSha256": "0df3a70021abae340d6a93b7a1d7a5e8cd059936625e53b1030475a15f0be001"
+    },
+    "badnun": {
+      "cards": [
+        "badnun"
+      ],
+      "name": "Kim Kardashian",
+      "color": "blue",
+      "kind": "likeness",
+      "brief": "Media personality Kim Kardashian with sleek long straight dark hair, in a chic black high-necked gown and cobalt satin court cape edged with gold. Carefully poised for a studio portrait. The emblem is a single large glowing white ring light on a short gold tripod with a small plain dark phone in the exact center of the ring, seen from the front.",
+      "styleReference": "king",
+      "sourceFile": "exec-4130ccd4-525f-40f1-9973-522d08841c38.png",
+      "sourceSha256": "d5f6571b6574a917adb3661fc6317e4bce699e9f31c4fa5801680a7b1de810e1",
+      "webpSha256": "1cd5172cd1557d13f8c1d75572c15784ff4996de291b8303573d42c9608b6674"
+    },
+    "bishop": {
+      "cards": [
+        "bishop"
+      ],
+      "name": "Tucker Carlson",
+      "color": "blue",
+      "kind": "likeness",
+      "brief": "TV commentator Tucker Carlson, familiar swept brown hair, an inquisitive furrowed expression, navy blazer, and an absurdly formal oversized blue bow tie with gold dots over a ruffled court cravat. The emblem is a single boxy vintage blue television with twin gold antennae and a blank pearl-grey screen. No picture inside it.",
+      "styleReference": "king",
+      "sourceFile": "exec-02dc10f1-3e6d-4728-8273-29c512a99176.png",
+      "sourceSha256": "80d7ee2ef54b3029f76ebc69b643ab952cb2a1bd8673b413292e110e279fc142",
+      "webpSha256": "3c46391d4b1327aff8f97b01d6b92b9eee25028c53bb825b9b0eafbf82f420f1"
+    },
+    "heretic": {
+      "cards": [
+        "heretic"
+      ],
+      "name": "Logan Paul",
+      "color": "blue",
+      "kind": "likeness",
+      "brief": "Video personality Logan Paul, blond curls and trimmed beard, beaming at the viewer in a satin cobalt boxing robe with regal gold braid. The emblem is a single exaggerated golden sports-drink bottle with a dark blue push-pull cap. Completely blank and unbranded, no label.",
+      "styleReference": "king",
+      "sourceFile": "exec-faee29ea-c77c-4d76-9d9d-b8ea74f4d561.png",
+      "sourceSha256": "8ff984fe69b6966b85cd8334ee9a25c1f2843d2c819c1145e48d476c9b86a6d0",
+      "webpSha256": "aa85eeae8bf488fc30647f69ce6d10adc195951ff369f90f5baf70745dccbd1d"
+    },
+    "priest": {
+      "cards": [
+        "priest"
+      ],
+      "name": "Joel Osteen",
+      "color": "blue",
+      "kind": "likeness",
+      "brief": "Television pastor Joel Osteen, familiar wavy brown hair and broad stage smile. A flawlessly tailored blue suit and tie under a regal blue velvet cape edged in ornate gold. The emblem is a single miniature white auditorium with an arched gold roof and wide steps, front view, no signs or religious symbols.",
+      "styleReference": "king",
+      "sourceFile": "exec-2c5eda26-c63a-4559-851e-f94d267313cd.png",
+      "sourceSha256": "a04d5eaeb96696b1f5697b38baf85ff26be66d79292af1f52a86898a70093065",
+      "webpSha256": "953d15c5685dd7a01134d49e80026ef3848a86ce92960f2b66db0391f946de05"
+    },
+    "priest2": {
+      "cards": [
+        "priest2"
+      ],
+      "name": "Tony Robbins",
+      "color": "blue",
+      "kind": "likeness",
+      "brief": "Seminar leader Tony Robbins in a black open-neck shirt with a theatrical cobalt stage coat and wide lapels embroidered with gold. An exuberant smile mid-presentation. The emblem is a single enormous stylized golden flame with a deep orange center, floating to one side like a motivational badge.",
+      "styleReference": "king",
+      "sourceFile": "exec-845e3d2f-ae36-4e08-a514-d31d05d9109a.png",
+      "sourceSha256": "37561ad5710d6741e44f7c16954a51541441262f31ac36b2f6575bfc5fc0573a",
+      "webpSha256": "78d27d868c65a82d84f33087994d7fa376f7e465cca7e5514347953070971588"
+    },
+    "governor": {
+      "cards": [
+        "governor"
+      ],
+      "name": "Greg Abbott",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "Texas governor Greg Abbott, with silver hair and a confident smile. A dark business suit under a bright emerald ceremonial sash and gold fringe. The emblem is one pale cream Western cowboy hat, curved brim and prominent dark green hatband, seen from the side, floating separately to the right.",
+      "styleReference": "king",
+      "sourceFile": "exec-4e28508b-a5de-4aee-b0f1-dd01f7ec337f.png",
+      "sourceSha256": "4789e1adafb0e11885189bedff6bd82a20e162f137478f00911437342f5a1a33",
+      "webpSha256": "930730818d51ce4fbee9e5765c81aa26aea630f33354de50415dbf906a6d59ee"
+    },
+    "mayor": {
+      "cards": [
+        "mayor"
+      ],
+      "name": "Eric Adams",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "New York politician Eric Adams, in a navy business suit with a bright white collar and flamboyant emerald-green ribbon across one shoulder, smiling as if cutting a ceremonial ribbon. The emblem is one gold art deco city skyscraper with a stepped spire, simplified black windows and a strong bold silhouette.",
+      "styleReference": "king",
+      "sourceFile": "exec-829f063a-6d03-4f25-a85f-424cbda6b199.png",
+      "sourceSha256": "2b7ea4342da47f4cde69fd41042f46ccd5b1acba7479070190fafa73ac641ed2",
+      "webpSha256": "4fc1002a07ce5abdf762135a44f6342a9433bdfeab6222bc2c93c4b75de0aa49"
+    },
+    "councilman": {
+      "cards": [
+        "councilman"
+      ],
+      "name": "Joe Manchin",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "United States politician Joe Manchin, with swept silver hair, in a dark pinstripe suit and a high green velvet collar. A deliberative half-smile. The emblem is a small green and gold ballot box with one white ballot slipping into a slot. The ballot is blank except for a single large black check mark.",
+      "styleReference": "king",
+      "sourceFile": "exec-01e8ec15-2bef-4e3c-9a26-b5123aec9e18.png",
+      "sourceSha256": "83f5573e5620dc0c2c8972031c1756b5fe500de91e7e282ff577e41e6965d2d7",
+      "webpSha256": "dcf8a779b1419ff5410b5c57acd3e227c257e3b37b1a13ebe24be4a2ea9b9d4e"
+    },
+    "judge": {
+      "cards": [
+        "judge"
+      ],
+      "name": "Clarence Thomas",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "US Supreme Court Justice Clarence Thomas, in his black judicial robe, with a deep green silk lining and fine courtly gold braid. Direct, pensive expression. The emblem is a single freestanding golden balance scale, with prominent symmetrical pans on both sides. No gavel or other objects.",
+      "styleReference": "king",
+      "sourceFile": "exec-37adf039-b9ee-4ef6-9884-f8a74af11f30.png",
+      "sourceSha256": "289cdef6b0fbf7e43d14059cb4ae4c2a5c17691324e2fc9dba9d49d80f3e81b3",
+      "webpSha256": "439631bab9adc80e5227882e80535302a149eb2d1572fc50dfa0d87818ac4f3b"
+    },
+    "judge2": {
+      "cards": [
+        "judge2"
+      ],
+      "name": "Samuel Alito",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "US Supreme Court Justice Samuel Alito, with rimless eyeglasses and swept grey hair, in his black judicial robe with an emerald silk lining and a gold court clasp. His gaze lifted as if about to deliver an opinion. The emblem is a single large gold and black judge's gavel angled diagonally, alone and clearly separate from the subject.",
+      "styleReference": "king",
+      "sourceFile": "exec-8a857ebf-03a7-4179-b858-fba8acbee978.png",
+      "sourceSha256": "1a3af5db7823e0b496c810b1ff9b44cc76a4323cd0521e85185d728595ea9a45",
+      "webpSha256": "ede63da5239a7819fcf9f45089939129fcb12c778836d6ed694e3764dc33e918"
+    },
+    "tax": {
+      "cards": [
+        "tax"
+      ],
+      "name": "Grover Norquist",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "US tax activist Grover Norquist, with his round eyeglasses, short grey beard, mustache and wavy silver hair. Formal business suit with a flamboyant emerald court cravat. Knowing half-smile. The emblem is a large curled ivory parchment scroll with a bright red wax seal, no writing or symbols on the paper.",
+      "styleReference": "king",
+      "sourceFile": "exec-8ed16cc7-250e-45a8-ac5c-272fd4feea82.png",
+      "sourceSha256": "96ed2a5c002d3c650eb623bf045e9c685218c625dba684029dd1da4c6356ddf5",
+      "webpSha256": "07ae380eace624591348bb11f5604f9023736f3a6e937a9c3dc9124f61041e98"
+    },
+    "landlord": {
+      "cards": [
+        "landlord"
+      ],
+      "name": "Stephen Ross",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "Real estate developer Stephen Ross of Related Companies, with a high forehead and swept-back silver hair. Dark business suit under a tailored emerald coat with gilded lapels. An appraising smile. The emblem is one big antique golden skeleton key with a round loop, tilted diagonally, no buildings or other objects.",
+      "styleReference": "king",
+      "sourceFile": "exec-d8499597-986d-491d-92af-5e4fe668639b.png",
+      "sourceSha256": "d2296e8ac633b881a825f486df0c18ce14828375d765f9f82b498fb6316dffff",
+      "webpSha256": "ae85cec9b4935dfbaf06d316e6c13d64a96e23a8320ec0d030bd23d14e1f117e"
+    },
+    "rival": {
+      "cards": [
+        "rival"
+      ],
+      "name": "Ron DeSantis",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "Florida governor Ron DeSantis, neatly parted dark brown hair, a dark navy zip campaign vest with a high emerald velvet court collar and gold piping. Facing forward with determined debate-stage posture. The emblem is one tiny rival's green and gold political podium with two black gooseneck microphones, no text, shield, logo or symbols.",
+      "styleReference": "king",
+      "sourceFile": "exec-c352c6ac-6261-4f53-8280-7741975fb898.png",
+      "sourceSha256": "c16f96e323ad3d768e27dd96965126c20de15d6a234e603760838b62c8dec90e",
+      "webpSha256": "6d0fde1d938900d27fc1b5446347d6b067f2ffdd71cfe393454272fc8f4d908d"
+    },
+    "sheriff": {
+      "cards": [
+        "sheriff"
+      ],
+      "name": "Joe Arpaio",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "Arizona's Joe Arpaio, with swept-back grey hair and rectangular eyeglasses. Tan Western sheriff-style shirt with a high emerald collar and theatrical gold shoulder braid. Formal pose. The emblem is one simple gold six-point sheriff star with round tips and a blank centre. No actual seals or insignia.",
+      "styleReference": "king",
+      "sourceFile": "exec-73e9995d-a6d6-47af-bde6-debd629c5764.png",
+      "sourceSha256": "1e3a368874e9333ae6334b535d7ec2f937bd0cf2af09b0d83e07d9596fac540f",
+      "webpSha256": "04049b0c8c47071b57678cb3e61e99fcca38c13569e345d48867b6d34474c473"
+    },
+    "sheriff2": {
+      "cards": [
+        "sheriff2"
+      ],
+      "name": "David Clarke",
+      "color": "green",
+      "kind": "likeness",
+      "brief": "Milwaukee's David Clarke Jr. with his signature dark, wide-brimmed cowboy hat and mustache. An emerald Western sheriff-style shirt with theatrical gold shoulder braid. Looking steadily forward. Keep the face large. The emblem is one simple gold five-point sheriff star with round tips and a blank centre. No actual seals or insignia.",
+      "styleReference": "king",
+      "sourceFile": "exec-fa071a7e-7acc-4ca8-8f66-e946c375f4ab.png",
+      "sourceSha256": "c0b3a98c9749dc1e3b253339952fca5fb351ab26e6c8c6f3ccc55831e5272028",
+      "webpSha256": "3af73bf090669637b3179a942b23329f87166cd88c482250c4f281bb80f61f5b"
+    },
+    "guard": {
+      "cards": [
+        "guard",
+        "guard2",
+        "guard3",
+        "guard4",
+        "guard5"
+      ],
+      "name": "Private Security",
+      "color": "red",
+      "kind": "generic",
+      "brief": "An entirely fictional private security officer in reflective black sunglasses, coiled ear wire and a black suit. A theatrical scarlet stand collar, immaculate tie, stoic posture. No resemblance to any public figure. The emblem is a single heavy gold padlock with a bold black keyhole and dark arch, fully visible.",
+      "styleReference": "king",
+      "sourceFile": "exec-4dcc5ecd-2956-4b5a-86f1-953755a2724c.png",
+      "sourceSha256": "2d39dc58d92a5c8829fd0821369f99306e60d4245f20baf04443a3c4a3ccf244",
+      "webpSha256": "762039dddc9f3b39cae94bfa84b35f7cc224b73b24f5c85d0eb4535071c26513"
+    },
+    "spy": {
+      "cards": [
+        "spy"
+      ],
+      "name": "Erik Prince",
+      "color": "red",
+      "kind": "likeness",
+      "brief": "Private security entrepreneur Erik Prince with his short light hair, wary sideways glance, in a dark zip-neck field jacket with an exaggerated scarlet court collar. The emblem is a single pair of large black binoculars with golden trim and two blue highlights on the glass. No insignia or decals.",
+      "styleReference": "king",
+      "sourceFile": "exec-4f1eb669-9b3c-4ae5-a8ea-a66cce989d7a.png",
+      "sourceSha256": "b1b602e7491b5be08f04630b525d0fb5cb197151cb0e4659d1d4227c12941394",
+      "webpSha256": "2303e82dc4b2549f97219f7509fa68af53ef44d77e5ac19752575c2aed0792d9"
+    },
+    "general": {
+      "cards": [
+        "general"
+      ],
+      "name": "Jamie Dimon",
+      "color": "red",
+      "kind": "likeness",
+      "brief": "Banking executive Jamie Dimon with his characteristic swept-back silver hair. Impeccable dark navy pinstripe business suit with oversized scarlet and gold general's epaulettes. Confident, forward-facing pose. The emblem is one golden classical bank building with a triangular pediment and four prominent columns. No sign or lettering.",
+      "styleReference": "king",
+      "sourceFile": "exec-e03b9e53-71ef-42b0-bbde-7e9cd5b8ed34.png",
+      "sourceSha256": "ba92e0c2f2393834e923a6fc14b7872589813e1a3f1e77b5b0e86767c652cd80",
+      "webpSha256": "e0759f6014b662a13934ee48b2a67beb9e044a11fc87b4ed39fae54b3892dbf4"
+    },
+    "colonel": {
+      "cards": [
+        "colonel"
+      ],
+      "name": "Stephen Schwarzman",
+      "color": "red",
+      "kind": "likeness",
+      "brief": "Private equity investor Stephen Schwarzman, bald on top with short grey hair at the sides, standing proudly in a dark suit with scarlet lapels and an array of fanciful gold buttons. The emblem is one large plump golden money bag tied with red cord. Completely blank and unmarked.",
+      "styleReference": "king",
+      "sourceFile": "exec-30636d9d-9c95-4a80-8226-91dc60b20d90.png",
+      "sourceSha256": "64060bf45ab4924af987f7c759b4d21148323bde9187c34c0132c271b10422b2",
+      "webpSha256": "8e99f20c324b62c5e1b21993bbc432c6be38a3dcfdbf5ab8e0b1a771793b2e0e"
+    },
+    "captain": {
+      "cards": [
+        "captain"
+      ],
+      "name": "Ken Griffin",
+      "color": "red",
+      "kind": "likeness",
+      "brief": "Finance executive Ken Griffin, founder of Citadel, with short brown hair graying at the temples. A dark suit and an ornate captain's red sash with broad gold braid. A focused, reserved expression. The emblem is one bright gold castle tower with a strong crenellated crown and black arched doorway, like a chess rook.",
+      "styleReference": "king",
+      "sourceFile": "exec-b1eeb653-7c29-4e04-8c0c-82754c3e1bbb.png",
+      "sourceSha256": "b2014fc56d68debb62f8c6f2a889ebf97d81038c1f820761085f32fc07b4a314",
+      "webpSha256": "3a476c27885f6630635e5f50311c85805c78dbf790057fc58eb5d1fc45d5db99"
+    },
+    "lieutenant": {
+      "cards": [
+        "lieutenant"
+      ],
+      "name": "David Solomon",
+      "color": "red",
+      "kind": "likeness",
+      "brief": "Banking executive and DJ David Solomon, bald and clean-shaven. Dark tailored business suit, bright red court jacket with gold braided loops, head tilted like a DJ listening for a cue. The emblem is one pair of large gold and black over-ear DJ headphones floating beside him, not worn.",
+      "styleReference": "king",
+      "sourceFile": "exec-cf187b97-1184-4e9b-a08d-d65b33396899.png",
+      "sourceSha256": "8dcbb21a39ce9cc9aeddae33909751dc6f333e687cf1a3118d33b1ba08c28020",
+      "webpSha256": "b7d8b6305a2ae7882d973af33b14f3b99a6d19fd5c7bea8e361dd5092856f333"
+    },
+    "lieutenant2": {
+      "cards": [
+        "lieutenant2"
+      ],
+      "name": "Larry Fink",
+      "color": "red",
+      "kind": "likeness",
+      "brief": "Asset manager Larry Fink of BlackRock, bald on top with grey at the sides and familiar thin rectangular eyeglasses. A dark suit with a red military-inspired court cape and golden trim. Mid-keynote, smiling slightly. The emblem is a simple chart of three ascending bright gold vertical bars with strong outlines, no grid lines, axes or numerals.",
+      "styleReference": "king",
+      "sourceFile": "exec-3657156a-ac8f-44af-8dc3-7be8a2691413.png",
+      "sourceSha256": "29d7a319c1e21be00d1edc2224231f9b6aab2f6dde5ebfe1587484ba8773b537",
+      "webpSha256": "eb971bf3a330c8aee2e4d4c96292cc22f33052a244638d8b78ab23f6867aa0cc"
+    },
+    "tragic": {
+      "cards": [
+        "tragic"
+      ],
+      "name": "The Whistleblower",
+      "color": "grey",
+      "kind": "people",
+      "brief": "An anonymous middle-aged office worker with dark bobbed hair, expressive angular glasses and a plain, unbuttoned light business shirt. A look of calm conviction. The single emblem is a large dark-rimmed white megaphone, bell pointing away to the right.",
+      "styleReference": "king",
+      "sourceFile": "exec-f31e79ca-d1cc-4d03-a453-ff7775f18ce6.png",
+      "sourceSha256": "bb720aa2a95967ad8139a6ca1b21e5c9910ce6b51c23c3f44016787923d15688",
+      "webpSha256": "2962d8df1c7325cb4a822df12e9d2978d1153f67789892f87b4d391cc74bce8b"
+    },
+    "hero": {
+      "cards": [
+        "hero"
+      ],
+      "name": "The Striking Nurse",
+      "color": "grey",
+      "kind": "people",
+      "brief": "An anonymous nurse with natural curls gathered into a high puff, in plain light scrubs. Head held high with a quiet, encouraging smile. The emblem is one large black stethoscope, its silver disc and U-shaped tubes clearly visible against pale paper.",
+      "styleReference": "king",
+      "sourceFile": "exec-6138adcb-5da8-4e94-a7c4-019adf941cd0.png",
+      "sourceSha256": "8c9a06e4f7eda252e494e65af8b696b57e5508f8b67b1fbb439904b183322807",
+      "webpSha256": "ad12be8befec32d4151b5a57975eca34193bb46e8a57513a2e151aa950068787"
+    },
+    "clown": {
+      "cards": [
+        "clown"
+      ],
+      "name": "The Laid-Off Mascot",
+      "color": "grey",
+      "kind": "people",
+      "brief": "An anonymous adult performer with close-cropped hair peeking from a plain soft furry mascot hood with two round bear ears pushed back. Face uncovered, no makeup. A small, brave smile. The emblem is one oversized white balloon on a short curling string with a dark outline.",
+      "styleReference": "king",
+      "sourceFile": "exec-1a3f815a-858a-449a-ad56-ae328aa941d1.png",
+      "sourceSha256": "85015fee2d63c0b20f2769a48da24afc3eb839a44f963533f5c8bef3f357f410",
+      "webpSha256": "5f3889be6da03d36fbb7abf0f45421ab1aa4cce9cd1003e149de9fb821002f59"
+    },
+    "innocent": {
+      "cards": [
+        "innocent"
+      ],
+      "name": "The Evicted Tenant",
+      "color": "grey",
+      "kind": "people",
+      "brief": "An anonymous middle-aged tenant with a short beard, a ribbed knit cap and a raised work-coat collar, steady gaze. The emblem is one large simple white house with a black gabled roof, chimney and doorway.",
+      "styleReference": "king",
+      "sourceFile": "exec-5aa9969c-40bd-4fa4-86f1-a1c26d4574b3.png",
+      "sourceSha256": "36a63a91e9c66b19451f214d76127a69b78e5b35aa7e69229c61b90b6df6a850",
+      "webpSha256": "eeec6be1b7a1dbd8464391cb9e8ed4052509db5d20aa4a00aa9863d9279408f7"
+    },
+    "martyr": {
+      "cards": [
+        "martyr"
+      ],
+      "name": "The Gig Courier",
+      "color": "grey",
+      "kind": "people",
+      "brief": "An anonymous adult cycle courier in a white vented bike helmet and a zip-front jacket, smiling calmly. The emblem is one large simplified black bicycle seen from the side, crisp wheels and white details, no other props.",
+      "styleReference": "king",
+      "sourceFile": "exec-db2132fc-b916-4563-add7-d643a30330f4.png",
+      "sourceSha256": "714c81528418409ff22b8a65766575155f8b4288402bfb567fb43dca36f7f9b4",
+      "webpSha256": "ff578ab7ff169f13e79dae3681f15144560694b1b490d0fd2db1128ee4ebae72"
+    },
+    "martyr2": {
+      "cards": [
+        "martyr2"
+      ],
+      "name": "The Warehouse Picker",
+      "color": "grey",
+      "kind": "people",
+      "brief": "An anonymous adult warehouse worker with a ponytail, a baseball cap and a striped work vest. Open, friendly expression. The emblem is a single large plain taped cardboard box, closed, without a bow or any markings.",
+      "styleReference": "king",
+      "sourceFile": "exec-31e32693-7104-4310-9070-c247e6d6df48.png",
+      "sourceSha256": "4f90b78d7255e76cf79cfec8223530d027d1f555678390b04aedff1a2960c38c",
+      "webpSha256": "885c15c7c0492c473587f180c74cb43c0d085546934a80428f3ca7588d7018df"
+    },
+    "martyr3": {
+      "cards": [
+        "martyr3"
+      ],
+      "name": "The Burned-Out Teacher",
+      "color": "grey",
+      "kind": "people",
+      "brief": "An anonymous older teacher in a simple cardigan, with silver hair in a loose bun and round reading glasses. Calm smile. The emblem is one large dark apple with a single leaf and a white highlight. No books or other objects.",
+      "styleReference": "king",
+      "sourceFile": "exec-e277c53a-32db-4d09-b9f0-4ae4d9ef6faa.png",
+      "sourceSha256": "cacc4cd2a4a3a30298ada41c6d3e0e6c0e7d161ced4d81ff3d3a399104fa41f7",
+      "webpSha256": "6ed5f4da2c549a006e28ed179db9a0287e7881ec4794e50263c4433af1eebc5c"
+    }
+  }
+}
