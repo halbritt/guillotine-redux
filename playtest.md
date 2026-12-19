@@ -23,8 +23,10 @@ protocol. It integrates the chief’s portrait commit
 - Named local seats can share a device with bots. The handoff clears
   private controls and covers the board on blur. An out-of-turn decision
   can trigger a separate handoff.
-- Queue seals show the figure’s value to the active player. “Now” includes
-  changes to existing sets and support bonuses before triggers. Pile
+- Queue seals show the figure’s value to the active player. The Mascot
+  retains its printed −2 and “Pass on” because it must go to a rival.
+  “Now” includes changes to existing sets and support bonuses before
+  triggers. Pile
   faces, score details, daily totals and final tie explanations use the
   same scoring rules.
 - The 50 card slots use 46 static local illustrations. The generic Security
@@ -57,6 +59,53 @@ fix a deal or opening time and use the real engine and static resources.
 - Checks use disposable in-memory rooms. The browser and server close in
   each script’s cleanup path. No public room is used. Automated keyboard
   and accessible-name checks do not replace a screen-reader user study.
+
+### Round 2 findings and follow-up
+
+Both independent critics tested
+`1e58800ad2738ce8f97d22b46a9de003b99137c6`. The [rules review](critics-round2-rules.md)
+and [presentation review](critics-round2-presentation.md) each scored it
+8/10 with no blockers. Those scores apply only to that revision. The
+following changes need a fresh review.
+
+- Private IPO arrivals now show the same point values as the line, with
+  no hidden arrivals in other players’ views. The 60 px pile portraits
+  have visible names, including Page and Brin. Plain line cards show
+  their titles. Closing a private dialog also clears its hidden heading.
+- A transferred Mascot waits outside the score piles. The log records
+  the real recipient’s change. Tests exercise Numb Public and the
+  Whistleblower while choosing a recipient, after the transfer and in
+  previews. Deck checks count the pending figure once.
+- Missing targets, a Spy changing the front, a spent Action under
+  Locked Replies and an outstanding private choice each get a distinct
+  explanation. An impossible move at the front or back no longer asks
+  for a distance between 1 and 0.
+- Online rejoin treats the initial snapshot as the current position.
+  A new day triggers a score dialog during play. Reopening the room
+  later in the day skips that old dialog. A closed event stream prompts
+  a seat check so a brief outage can recover and a retired seat or
+  expired room can return home.
+- Returning browsers could combine an old cached module with the new
+  board. The stylesheet and original module URLs now carry a common
+  version through all nested imports. The new portrait manifest keeps
+  its bare URL. The server sends private, no-store for page and code.
+  A local warm-cache replay reproduced the missing art on round 2
+  and loaded all three title portraits after the change.
+
+Lead verification included 48 passing Node tests, a 400-game sweep of
+two to five bots and a separate check of 160 seeded games. In the latter,
+4,674 visible collection forecasts and 128 visible After You forecasts
+matched actual totals. The 105 forecasts involving hidden draws stopped
+at the unknown card. The last daily totals matched all 160 final boards.
+
+At 1280 × 844 and 390 × 844, the decision tests covered the missing
+Jeff Bezos target on seed 77, the Spy bringing him to the front on
+seed 215573, inaccessible plays during a private choice and the Mascot
+with Numb Public on seed 2021. The two-client tests used ordinary local
+rooms to check the actual replacement event, a guest returning after
+replacement, reload during Day 2 and a locked line on a rival’s turn.
+They supplied a single local HTTP 503 to the event stream and a local
+404 to the room endpoints to exercise outage and expiry handling.
 
 ## First development cycle
 

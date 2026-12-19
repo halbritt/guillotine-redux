@@ -28,9 +28,12 @@ Private Security cards stay generic.
 - **Online** seats two to five people and bots. Share the four-character
   code or room link. Only the host starts play and can replace a guest
   with a bot. Reload the same tab to reattach. Replacement retires the
-  guest's seat permanently. The server holds rooms in memory, so a server
-  restart ends them. Inactive lobbies and finished games expire after two
-  hours, other inactive rooms after twelve.
+  guest's seat permanently. A temporary connection failure keeps your
+  seat and retries. If the room expired or the host replaced you while
+  you were away, the game explains what happened and returns you home.
+  The server holds rooms in memory, so a server restart ends them.
+  Inactive lobbies and finished games expire after two hours, other
+  inactive rooms after twelve.
 
 The [hosted game](https://guillotine.harm.org/) runs on proximal. See the
 [deployment runbook](deploy/README.md) for the release layout.
@@ -56,6 +59,9 @@ screens. Tap the score seal to check the breakdown.
   Sergey Brin together score eight. The Whistleblower counts every grey
   figure in its pile, including itself, at −1. Numb Public makes each grey
   figure worth +1, including the Whistleblower. Click a score for the math.
+- The Laid-Off Mascot shows its printed −2 in the line. The collector
+  scores zero and must pass it on. Each rival's button shows the actual
+  change to that rival's score, including other grey cards and effects.
 - Peter Thiel takes the next figure with him even when collected indirectly.
   Sam Altman stops further collections and ends the day. The current player
   still draws. Hands, piles and face-up effects carry over to the next day.
@@ -92,3 +98,8 @@ mise run host:exec --timeout 3m --weight 1 -- node test/playthrough.mjs
 On other hosts, set `PLAYWRIGHT_MODULE` to the absolute path of Playwright's
 `index.mjs` or let Node resolve the package locally. Each browser script starts
 its own server and closes its browser and rooms on exit.
+
+The online browser test uses real local players and server events, including
+replacement while a guest is away. It also simulates one unavailable event
+stream and an expired room with local HTTP responses. No test needs a
+public room.
