@@ -13,6 +13,9 @@ Private Security cards stay generic.
 
 ## Play
 
+[Play in your browser](https://guillotine.harm.org/) or
+[host your own game](deploy/README.md).
+
 - **Learn in 2 minutes** starts a six-figure practice day with a fixed hand.
   Follow the cues to move Larry Ellison to the front, collect him, draw,
   skip an Action and see a chained collection. Normal days start with twelve
@@ -34,9 +37,6 @@ Private Security cards stay generic.
   The server holds rooms in memory, so a server restart ends them.
   Inactive lobbies and finished games expire after two hours, other
   inactive rooms after twelve.
-
-The [hosted game](https://guillotine.harm.org/) runs on proximal. See the
-[deployment runbook](deploy/README.md) for the release layout.
 
 Use **1–9** to pick a trick, **S** to skip, arrow keys to move focus,
 **Enter** to activate and **Esc** to dismiss a tip or cancel a move.
@@ -86,34 +86,40 @@ describe design goals. [Playtest notes](playtest.md) track what was verified.
 
 ## Develop
 
-Use Node.js 20 or later. The app and Node test suite have no package dependencies.
+Use Node.js 20 or later. The app and Node test suite have no package
+dependencies. Run `npm start` and open the URL it prints. To have the
+server pick an available loopback port, run `PORT=0 npm start`.
+
+Solo, local play and online rooms use the same rules in `shared/`.
+The client is in `public/`, and `server/server.js` serves the app and
+manages online moves and personalized event streams.
+
+Run the test suite with `npm test`. Each test server uses a disposable
+loopback port. The optional second command plays 400 bot games.
 
 ```sh
 npm test
-PORT=0 npm start
 BOT_GAME_SEEDS=100 node --test --test-name-pattern='progress and conserve' test/engine.test.js
 ```
 
-The server prints its assigned loopback port. Solo, local play and online
-rooms use the same rules in `shared/`. The client is in `public/`, and
-`server/server.js` serves the app and owns online moves and personalized
-event streams. Each test server listens on a disposable loopback port.
+### Optional browser checks
 
-The browser checks use a separately installed Playwright and Chromium.
-On the campaign host, run the following from the checkout.
+Install Playwright and Chromium from the repository root. The browser
+checks use the local package by default.
 
 ```sh
-export PLAYWRIGHT_MODULE="$HOME/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs"
-mise run host:exec --timeout 3m --weight 1 -- node test/browser-client.mjs
-mise run host:exec --timeout 3m --weight 1 -- node test/feedback.mjs
-mise run host:exec --timeout 3m --weight 1 -- node test/online-browser.mjs
-mise run host:exec --timeout 3m --weight 1 -- node test/decisions.mjs
-mise run host:exec --timeout 3m --weight 1 -- node test/playthrough.mjs
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium
+node test/browser-client.mjs
+node test/feedback.mjs
+node test/online-browser.mjs
+node test/decisions.mjs
+node test/playthrough.mjs
 ```
 
-On other hosts, set `PLAYWRIGHT_MODULE` to the absolute path of Playwright's
-`index.mjs` or let Node resolve the package locally. Each browser script starts
-its own server and closes its browser and rooms on exit.
+To reuse an existing installation, set `PLAYWRIGHT_MODULE` to the absolute
+path of Playwright's `index.mjs` and skip the install steps. Each script
+starts its own server and closes its browser and rooms on exit.
 
 The online browser test uses real local players and server events, including
 replacement while a guest is away. It also simulates one unavailable event

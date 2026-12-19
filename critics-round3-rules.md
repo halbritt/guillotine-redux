@@ -1,13 +1,12 @@
 # Critic report — Rules, UX, Accessibility & Code (round 3)
 
-- **Checkout:** `/home/halbritt/git/guillotine-redux`
 - **Tested SHA:** `d9b6e7b8625fbfd0c7355239aa47bbdaaf4b7fb1` (verified via `git rev-parse HEAD` at start and end; clean working tree; base `959140d92d88aa923ec77c50b3217c25fe3a072e`, art `57af5196d71e51b36401a48126d9f8cf40496b93`, prior round-2 SHA `1e58800ad2738ce8f97d22b46a9de003b99137c6`)
 - **Round:** 3 (`post-fix: yes`, `fresh: yes`)
-- **Critic:** Independent rules, UX, accessibility & code reviewer (`agent-3993`, Gemini Neon (XHigh))
+- **Critic:** Independent rules, UX, accessibility & code reviewer (Gemini)
 
 ## How this was tested (commands and results)
 
-All browser tests used Playwright 1.63.0 (`PLAYWRIGHT_MODULE=$HOME/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs`) with Chromium headless shell 1243 (`--disable-gpu --no-proxy-server --disable-dev-shm-usage`), disposable loopback servers on `127.0.0.1:0`, and single-slot admission via `native-admit run --weight 1 --max-wait 480 --label test:guillotine-rules -- mise run host:exec --timeout 6m --weight 1`. No public rooms were used and no deployment ran.
+All browser tests used Playwright 1.63.0 with Chromium headless shell 1243 (`--disable-gpu --no-proxy-server --disable-dev-shm-usage`) and disposable loopback servers on `127.0.0.1:0`. No public rooms were used and no deployment ran.
 
 1. **Repo unit/integration suite:**
    - `npm test` → **48/48 pass** (0 fail, 0 skipped, 2.1 s; includes new Mascot transfer, private IPO, zero-distance up-to movement, and browser module-freshness tests).
@@ -30,7 +29,7 @@ All browser tests used Playwright 1.63.0 (`PLAYWRIGHT_MODULE=$HOME/.npm/_npx/e41
      - Offline replaced guest (`403` recovery): guest disconnects, host replaces guest with bot, guest returns to `?room=CODE` → automatically clears `sessionStorage['gr-room']` and `#joinCode`, hides `#roomStatus`, returns to `#screen-home`, and displays `"This seat is no longer available. The host may have handed it to a bot."`.
      - Expired/missing room (`404` recovery): stale `sessionStorage['gr-room']` for `ZZZZ` → clears `sessionStorage` and `#joinCode`, returns to `#screen-home`, and displays `"This room has expired or closed. Start a new room or join another."`.
      - Day-2 reload suppression: played Day 1 through Day 2 transition; guest reloaded on `Day 2/3 · 12 in line · 26 in deck` with `modalVisible=false` (no stale Day 1 modal replay).
-4. **Supplemental built-in browser suite** (all 4 scripts run sequentially inside the same single `native-admit` slot):
+4. **Supplemental built-in browser suite** (four scripts run sequentially)
    - `test/browser-client.mjs` → **PASS** (`1280×844` and `390×844`, including transitive `?v=20261219a` module-graph check, labeled pile minis, and `#modalTitle` clear on `blur`).
    - `test/online-browser.mjs` → **PASS** (`1280×844` and `390×844`, including offline `403` recovery, live `replaced` event, transient `503` outage reconnect keeping seat, `404` expiry, Day-2 reload suppression, and `Locked Replies` on rival's turn).
    - `test/decisions.mjs` → **PASS** (`1280×844` and `390×844`, including seeds `77`, `219`, `7`, and post-Spy `215573` unavailable explanations, seed `3` IPO refusal, and Mascot + `Numb Public`).

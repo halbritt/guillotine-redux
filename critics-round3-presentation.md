@@ -1,6 +1,6 @@
 # Round 3 independent presentation and robustness review
 
-I tested frozen main `d9b6e7b8625fbfd0c7355239aa47bbdaaf4b7fb1` as the documentarian, observed model gpt-6.2-astra. I found no release blocker. The pile now answers a question that required opening cards in round 2: which member of a scoring pair did I collect, and what is it worth?
+I tested frozen main `d9b6e7b8625fbfd0c7355239aa47bbdaaf4b7fb1` as the Codex documentarian. I found no release blocker. The pile now answers a question that required opening cards in round 2: which member of a scoring pair did I collect, and what is it worth?
 
 ## Reading the table
 
@@ -25,8 +25,8 @@ At 390 pixels the inspect hint offers long-press, right-click and I together. A 
 ## Reproduction and scope
 
 - `npm test` passed 48/48, zero skipped. The fixed engine rulings and the new score and transfer cases passed.
-- Ran `node test/browser-client.mjs`, `node test/online-browser.mjs` and `node test/decisions.mjs` with the supplied Playwright 1.63.0, loopback port-zero servers, the requested Chromium flags and one admitted host slot. All three printed passing results at both sizes.
-- The first browser bundle exited 143 during the full-game portion. I reran `node test/playthrough.mjs` in a fresh admitted slot and it exited zero. Desktop solo finished after two day transitions. The 390-pixel mixed table reached a shared 33-point win with 23 private reveals, one interrupt reply and two day transitions.
+- Ran `node test/browser-client.mjs`, `node test/online-browser.mjs` and `node test/decisions.mjs` with Playwright 1.63.0 and disposable loopback servers. All three printed passing results at both sizes.
+- The first browser bundle exited 143 during the full-game portion. I reran `node test/playthrough.mjs` separately and it exited zero. Desktop solo finished after two day transitions. The 390-pixel mixed table reached a shared 33-point win with 23 private reveals, one interrupt reply and two day transitions.
 - Separate scratch drivers `node inspect.mjs` and `node probe.mjs` produced the interactive, geometry, engine and API observations above. I inspected the resulting captures and a 60×60 contact sheet of the shipped WebPs.
 - Coverage is headless Chromium with emulated touch. Physical phones, other engines, screen-reader speech and legal clearance were outside this review. No public rooms or deployments were involved.
 

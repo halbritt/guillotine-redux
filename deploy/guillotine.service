@@ -7,7 +7,7 @@ Wants=network-online.target
 Type=simple
 Environment=PORT=8884
 Environment=HOST=127.0.0.1
-ExecStart=/usr/bin/node %h/.local/share/guillotine-redux/current/server/server.js
+ExecStart=node %h/.local/share/guillotine-redux/current/server/server.js
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

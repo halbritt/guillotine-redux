@@ -465,7 +465,7 @@ silhouette and a metaphor:
   with new art — a useful precedent that bigger noble art is where the
   jokes live. On web, that translates to: nobles get the tall inspect
   view; action cards can stay compact and text-forward. Source:
-  [Boarding School Games listing for the 2026 edition](https://www.boardingschoolgames.com/products/guillotine?variant=36759775084693&country=US&currency=USD&gad_source=1&gad_campaignid=18832379907&gbraid=0AAAAACF5Xqps6ycxlRjIP7OVAXcIrXpcy).
+  [Boarding School Games listing for the 2026 edition](https://www.boardingschoolgames.com/products/guillotine?variant=36759775084693).
 
 ## 7. Tone guardrails
 
@@ -533,6 +533,6 @@ choices unchanged.
 - [Hasbro instructions — Guillotine card game](https://instructions.hasbro.com/en-gb/instruction/guillotine-card-game) — current edition contents: 50 noble cards, 60 action cards, cardboard guillotine.
 - [WPN — Guillotine product details](http://wpn.wizards.com/en/products/product-details-or-avalon-hill-or-guillotine) — Avalon Hill edition contents and release.
 - [Scribd — Guillotine card game rules and actions](https://www.scribd.com/document/492834566/Guillotine-v-1-2) — card-face text cross-check (e.g., Coiffeur, Lady in Waiting values).
-- [Boarding School Games — Guillotine (2026 edition)](https://www.boardingschoolgames.com/products/guillotine?variant=36759775084693&country=US&currency=USD&gad_source=1&gad_campaignid=18832379907&gbraid=0AAAAACF5Xqps6ycxlRjIP7OVAXcIrXpcy) — tarot-size noble cards and new art in the reissue.
+- [Boarding School Games — Guillotine (2026 edition)](https://www.boardingschoolgames.com/products/guillotine?variant=36759775084693) — tarot-size noble cards and new art in the reissue.
 
 

@@ -5,20 +5,12 @@ report is the only file written in the workspace.
 
 ## How this was checked (evidence)
 
-- Server run as instructed on port 8942 (`PORT=8942 NO_PROXY=127.0.0.1,localhost
-  node server/server.js`). The shell sandbox gives each command a private
-  network namespace, so a detached server is unreachable from later commands;
-  the server, health checks, and browser therefore ran inside one harness
-  process per capture round, and each harness killed its server when done.
-  Health check observed: `HEALTH 200 ok`, server log
-  `Guillotine server listening at http://127.0.0.1:8942/`.
-- Screenshots taken with the cached Chromium headless shell
-  (`~/.cache/ms-playwright/chromium_headless_shell-1243/.../chrome-headless-shell`,
-  `--screenshot`, `--virtual-time-budget`), with proxy variables removed and
-  `NO_PROXY=127.0.0.1,localhost`. A solo game was started by serving the real
-  page through a local proxy that injected one script — set the name to
-  "Critic" and click `#soloBtn` (and in one round, click a hand card) — i.e.
-  real DOM clicks through the public UI, no engine hooks.
+- Each capture round started a local copy of `server/server.js`, checked
+  that `/healthz` returned `200 ok` and stopped the server after capture.
+- Chromium headless shell took screenshots with `--screenshot` and
+  `--virtual-time-budget`. A local proxy injected a script into the page
+  to enter "Critic", click `#soloBtn` and, in one round, click a hand card.
+  The script used the public UI.
 - Screenshots actually viewed as pixels: home at 1280x1000 and 390x844, solo
   game at 1280x1000 (clean re-capture), 1440x1100, and 390x1100. First solo
   desktop capture came back with a dark wash over the main area; a clean

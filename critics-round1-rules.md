@@ -1,6 +1,6 @@
 # Critic report — Rules & UX (round 1)
 
-build: workspace as found 2026-12-18 23:56 PST (no commit hash available in this checkout)
+build: working tree on 2026-12-18 (no commit hash available)
 round: 1
 post-fix: no
 fresh: yes
@@ -8,11 +8,8 @@ critic: Rules and UX critic
 
 ## How I played
 
-- Started the server myself as instructed (`PORT=8941 node server/server.js`, with
-  `NO_PROXY=127.0.0.1,localhost`). The sandbox puts each launch in a private network
-  namespace, so a later shell call could not reach that first copy (`curl` exit 7);
-  I stopped it and re-drove the same server on port 8941 from inside one probe
-  process, then killed it (`SIGTERM` sent, probe exit 0, server stderr clean).
+- The probe started `node server/server.js` on loopback and stopped it
+  after the checks. The probe exited successfully with no server errors.
 - Solo (engine, exactly as the in-page solo driver runs it): seed 1 game as player 0.
   Played a real move card (Friend of the Founder, Rival Executioner back 1), collected
   Larry Page, watched the bot take a full narrated-in-log turn, then three more rounds

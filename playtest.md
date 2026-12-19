@@ -58,7 +58,7 @@ protocol. It integrates the chief’s portrait commit
 ### Local evidence before independent review
 
 The [README](README.md#develop) gives repeatable commands. Browser probes
-use host Playwright 1.63.0 and Chromium headless shell 1243 with GPU and
+use Playwright 1.63.0 and Chromium headless shell 1243 with GPU and
 proxy disabled. Each uses a loopback server on port 0. The scenarios
 fix a deal or opening time and use the real engine and static resources.
 
@@ -188,8 +188,8 @@ screen-reader output and legal clearance remain unverified.
 - [Direction] UX/onboarding agent → direction-ux.md (verified rules, §9
   ambiguity rulings).
 - [Direction] Art direction agent → direction-art.md (1:1 reskin, rosters).
-- Owner decisions: solo vs AI **and** online multiplayer; real names;
-  `guillotine.harm.org` on proximal; GitHub repo.
+- The owner chose solo play against bots, online multiplayer, real names,
+  a hosted game and a public repository.
 
 ## Build (2026-12-18/19)
 

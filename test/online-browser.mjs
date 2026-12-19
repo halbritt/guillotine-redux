@@ -1,5 +1,4 @@
-// Optional browser checks. Run with PLAYWRIGHT_MODULE pointing at the host
-// module. No connection goes to the deployed game, and all rooms are in memory.
+// Optional Playwright checks use a local server and in-memory rooms.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from '../server/server.js';

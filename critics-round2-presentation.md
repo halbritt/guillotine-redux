@@ -1,6 +1,6 @@
 # Independent presentation and robustness review, round 2
 
-I tested local main at `1e58800ad2738ce8f97d22b46a9de003b99137c6`, including portrait commit `57af5196d71e51b36401a48126d9f8cf40496b93`. I reviewed as the documentarian, Codex with observed model gpt-6.2-astra. I found no release blocker in the tested flows.
+I tested local main at `1e58800ad2738ce8f97d22b46a9de003b99137c6`, including portrait commit `57af5196d71e51b36401a48126d9f8cf40496b93`. I reviewed as the Codex documentarian. I found no release blocker in the tested flows.
 
 ## The phone regression
 
@@ -25,7 +25,7 @@ My separate engine probe played seeds 71–100 at each of two through five seats
 
 - `npm test` passed 44/44 with zero skips. This includes A5 with a Judge at front, global Locked Replies, entry summons, post-Spy exact movement, Robespierre and Thiel chains, Numb Public, pair scoring and tie narration.
 - `node probe.mjs .` ran my independent in-memory engine and local API checks. `node geometry.mjs . <capture-directory>` drove the two viewport checks described above. Both drivers used disposable state.
-- The browser entry points were `node test/browser-client.mjs`, `node test/online-browser.mjs` and `node test/decisions.mjs`, run with the host Playwright module through `mise run host:exec --timeout 3m --weight 1`. Servers bound to 127.0.0.1 port zero. Early admission waits expired before the browsers started.
+- The browser entry points were `node test/browser-client.mjs`, `node test/online-browser.mjs` and `node test/decisions.mjs`. Each ran against a local server on a dynamically assigned loopback port.
 - This review covers Chromium with emulated touch. I did not test physical phones, Safari, a screen reader or production. The art records expressly leave legal review of the real-name roster outstanding. My visual score does not address rights clearance.
 
 Presentation and art 8/10. Robustness 9/10. The remaining presentation friction is concentrated in identifying miniature pile cards and comparing long rows.

@@ -1,13 +1,12 @@
 # Critic report — Rules, UX, Accessibility & Code (round 2)
 
-- **Checkout:** `/home/halbritt/git/guillotine-redux`
 - **Tested SHA:** `1e58800ad2738ce8f97d22b46a9de003b99137c6` (verified via `git rev-parse HEAD` at start and end; clean working tree; base `959140d92d88aa923ec77c50b3217c25fe3a072e`, art `57af5196d71e51b36401a48126d9f8cf40496b93`)
 - **Round:** 2 (`post-fix: yes`, `fresh: yes`)
-- **Critic:** Independent rules, UX, accessibility & code reviewer (`agent-3993`, Gemini Neon (XHigh))
+- **Critic:** Independent rules, UX, accessibility & code reviewer (Gemini)
 
 ## How this was tested (commands and results)
 
-All browser tests used Playwright 1.63.0 (`PLAYWRIGHT_MODULE=$HOME/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs`) with Chromium headless shell 1243 (`--disable-gpu --no-proxy-server --disable-dev-shm-usage`), disposable loopback servers on `127.0.0.1:0`, and `mise run host:exec --timeout 3m --weight 1`. No public rooms were touched and no deployment ran.
+All browser tests used Playwright 1.63.0 with Chromium headless shell 1243 (`--disable-gpu --no-proxy-server --disable-dev-shm-usage`) and disposable loopback servers on `127.0.0.1:0`. No public rooms were touched and no deployment ran.
 
 1. **Repo unit/integration suite:**
    - `npm test` → **44/44 pass** (0 fail, 0 skipped, 2.3 s).
@@ -23,7 +22,7 @@ All browser tests used Playwright 1.63.0 (`PLAYWRIGHT_MODULE=$HOME/.npm/_npx/e41
      - Full §3.3 keyboard verification (`1–9`, `S`, `←/→`, `Tab`, safe `Enter` on focused hand card not triggering Depose, `Esc`, `?`/`H`, `L`, `,`, Settings `Reduce motion`, score medallion breakdown modal + focus return).
      - Two-client local online (desktop host `1280×900` + touch guest `390×844`): `?room=CODE` share-link prefill, personalized SSE, private `Algorithm Update` interrupt with host seeing only `"Waiting for a private decision…"` and zero `"Algorithm Update"` text, guest reload mid-interrupt preserving exact seat/hand, 60 px pile mini-card width verified, live host `replace with bot` retiring guest with toast.
      - Targeted edge probes A, B, C, D, and F reproducing the 5 minor revision-specific defects documented below.
-4. **Supplemental built-in browser suite** (via `mise run host:exec --timeout 3m --weight 1`, retried on host admission exit 75):
+4. **Supplemental built-in browser suite**
    - `test/online-browser.mjs` → **PASS** (`1280×844` and `390×844`: post-Spy `Martyr Complex` targeting, Confirm/Cancel, online interrupt play & pass across reload, inspect modal focus return across remote redraw, host reload & rescue).
    - `test/browser-client.mjs` → **PASS** (`1280×844` and `390×844`: guided day, `Opinionated Moderators` `Space`+`←/→`+`Space` & tap reorder, pass-and-play interrupt, modal trap, two-client online reload & tutorial return).
    - `test/decisions.mjs` → **PASS** (`1280×844` and `390×844`: `Data Broker Deal` repeat-`Enter` guard, `Numb Public`, `Robespierre` day-end confirm, `After You` → `Thiel`+`Guard`, compulsory choices `Succession Fight`, `Fashionably Late IPO`, `Evicted Tenant`, `Laid-Off Mascot`, and global `Locked Replies`).

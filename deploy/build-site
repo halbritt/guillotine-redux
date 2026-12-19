@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# Publish a clean-HEAD release of halbritt/guillotine-redux to
-# ~/.local/share/guillotine-redux/current (atomic symlink swap).
-# Mirrors the mtc180 build-site pattern; this app ships source, not a dist.
+# Test a clean Git archive before switching the current release.
 set -Eeuo pipefail
-repo=${1:-/home/halbritt/git/guillotine-redux}
-state=/home/halbritt/.local/share/guillotine-redux
-mkdir -p "$state/releases" "$HOME/.cache"
+script=$(realpath -- "${BASH_SOURCE[0]}")
+repo=${1:-$(dirname -- "$script")/..}
+state=$(realpath -m -- "${GUILLOTINE_STATE_DIR:-$HOME/.local/share/guillotine-redux}")
+cache=$(realpath -m -- "${XDG_CACHE_HOME:-$HOME/.cache}")
+mkdir -p "$state/releases" "$cache"
 exec 9>"$state/build.lock"
 flock --nonblock 9
-[[ -z "$(git -C "$repo" status --porcelain -- . ':(exclude).claude' ':(exclude).envrc' ':(exclude).gemini' ':(exclude).mcp.json')" ]] || { echo 'Source checkout must be clean' >&2; exit 1; }
+changes=$(git -C "$repo" status --porcelain)
+if [[ -n "$changes" ]]; then
+  echo 'Source checkout must be clean' >&2
+  exit 1
+fi
 revision=$(git -C "$repo" rev-parse HEAD)
-candidate=$(mktemp -d "$HOME/.cache/guillotine-build.XXXXXX")
+candidate=$(mktemp -d "$cache/guillotine-build.XXXXXX")
 trap 'rm -rf -- "$candidate"' EXIT
 git -C "$repo" archive "$revision" | tar -x -C "$candidate"
 cd "$candidate"
