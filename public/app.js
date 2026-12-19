@@ -117,11 +117,19 @@ async function api(path, body) {
 }
 
 function makeOnlineDriver(room) {
+  const base = `/api/rooms/${room.code}`;
+  const query = `?token=${encodeURIComponent(room.token)}`;
+  let retry;
   const d = {
     room,
     you: room.playerIdx,
     es: null,
     emit() {},
+    pause() {
+      clearTimeout(retry);
+      d.es?.close();
+      d.es = null;
+    },
     async move(m) {
       await api(`/api/rooms/${room.code}/move`, { token: room.token, move: { ...m, version: view.version } });
     },
@@ -130,20 +138,44 @@ function makeOnlineDriver(room) {
     },
     isHost: !!room.isHost,
     connect() {
-      d.es = new EventSource(`/api/rooms/${room.code}/events?token=${encodeURIComponent(room.token)}`);
-      d.es.addEventListener('state', (ev) => {
-        if (driver !== d) return;
+      const stream = new EventSource(base + '/events' + query);
+      d.es = stream;
+      const current = () => driver === d && d.es === stream;
+      stream.addEventListener('state', (ev) => {
+        if (!current()) return;
+        $('#roomStatus').hidden = true;
         const snap = JSON.parse(ev.data);
         if (!snap.started) { renderLobby(room, snap); return; }
+        // The first snapshot after rejoining is a baseline. Only open
+        // a day summary when play actually crosses into another day.
+        if (!view) dayShown = snap.view.dayResults?.at(-1)?.day ?? 0;
         show('game');
         onView(snap.view);
       });
-      d.es.addEventListener('replaced', () => {
-        if (driver !== d) return;
-        $('#homeBtn').click();
+      stream.addEventListener('replaced', () => {
+        if (!current()) return;
+        leaveTable();
         fail('The host handed this seat to a bot.');
       });
-      d.es.onerror = () => { if (driver === d) $('#hintSub').textContent = 'Connection hiccup — the Tribunal is reconnecting…'; };
+      stream.onerror = async () => {
+        if (!current()) return;
+        $('#roomStatus').textContent = 'Connection interrupted. Reconnecting to the room…';
+        $('#roomStatus').hidden = false;
+        // EventSource retries network drops itself. A terminal error
+        // hides the HTTP status, so verify the seat before discarding it.
+        if (stream.readyState !== EventSource.CLOSED) return;
+        const response = await fetch(base + query, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+        if (!current()) return;
+        if (response?.status === 403 || response?.status === 404) {
+          leaveTable();
+          $('#joinCode').value = '';
+          fail(response.status === 403
+            ? 'This seat is no longer available. The host may have handed it to a bot.'
+            : 'This room has expired or closed. Start a new room or join another.');
+          return;
+        }
+        retry = setTimeout(() => { if (current()) d.connect(); }, 2000);
+      };
     },
   };
   return d;
@@ -196,7 +228,7 @@ function onView(v) {
   if (day && day.day > dayShown && v.phase !== 'gameover') {
     dayShown = day.day;
     const totals = day.totals.map((total, i) => `<li>${esc(v.players[i].name)}: ${total} total (${day.deltas[i] >= 0 ? '+' : ''}${day.deltas[i]} today)</li>`).join('');
-    openModal(`<h2>Day ${day.day} complete</h2><ul>${totals}</ul><p>${esc(v.players[v.current].name)} opens Day ${v.day}. You keep your hand, face-up effects and score pile.</p>`, `Day ${day.day} results`);
+    openModal(`<h2>Day ${day.day} complete</h2><ul>${totals}</ul><p>${esc(v.players[v.current].name)} is up on Day ${v.day}. You keep your hand, face-up effects and score pile.</p>`, `Day ${day.day} results`);
   }
 }
 
@@ -216,25 +248,24 @@ const NEED_NOBLE = ['moveF', 'moveB', 'toFront', 'discardNoble', 'replaceNoble']
 const NEED_PLAYER = ['afterYou', 'tough', 'callous', 'rush', 'swapHands', 'missingHeads', 'missed', 'peekDiscard'];
 
 // Mirror of engine legality so only real targets glow (engine still judges).
+function matchesFigure(card, figure) {
+  if (card.match === 'marie') return figure.uid === 'n:marie';
+  if (card.match === 'blue') return figure.color === 'blue';
+  if (card.match === 'guard') return NOBLE_BY_ID[figure.uid.slice(2)].pts === 'guards';
+  return !card.color || card.color === figure.color;
+}
+
 function nobleLegal(c) {
   if (!sel) return false;
   if (tutorial && view.day === 1 && !view.players[0].pile.length && c.uid !== 'n:duke') return false;
   const card = sel.card;
   const at = actionLine().findIndex((x) => x.uid === c.uid);
-  if (at < 0) return false;
+  if (at < 0 || !matchesFigure(card, c)) return false;
   if (sel.effect === 'moveF' || sel.effect === 'moveB') {
-    if (card.color && c.color !== card.color) return false;
     const max = sel.effect === 'moveF' ? at : actionLine().length - 1 - at;
     return card.mode === 'exact' ? max >= card.dist : max >= 1;
   }
-  if (sel.effect === 'toFront') {
-    if (at === 0) return false;
-    if (card.match === 'marie') return c.name === 'Jeff Bezos';
-    if (card.match === 'blue') return c.color === 'blue';
-    if (card.match === 'guard') return c.name.startsWith('Private Security');
-    return true;
-  }
-  return true;
+  return sel.effect !== 'toFront' || at > 0;
 }
 function playerLegal(i) {
   const p = view.players[i];
@@ -553,7 +584,19 @@ function unavailable(c) {
     return 'It needs at least two figures in the line.';
   }
   if (['replaceNoble', 'peekAdd', 'addNobles'].includes(c.effect) && !view.nobleDeck) return 'The figure deck is empty.';
-  if (NEED_NOBLE.includes(c.effect) && !line.some(nobleLegal)) return 'No legal target after the Spy moves.';
+  if (NEED_NOBLE.includes(c.effect) && !line.some(nobleLegal)) {
+    if (!line.length) return 'The line is empty.';
+    const target = line.find(figure => matchesFigure(c, figure));
+    if (!target) {
+      if (c.match === 'marie') return 'Jeff Bezos is not in the line.';
+      if (c.match === 'guard') return 'There is no Private Security in the line.';
+      const color = c.color || c.match;
+      return `There is no ${color} (${CATEGORIES[color].label}) figure in the line.`;
+    }
+    const spy = spyMoves() ? 'Erik Prince slips to the back first. ' : '';
+    if (c.mode === 'exact') return `${spy}No figure can move exactly ${c.dist} ${c.dist === 1 ? 'place' : 'places'}.`;
+    return `${spy}${target.name} is already at the ${c.effect === 'moveB' ? 'back' : 'front'}.`;
+  }
   if (NEED_PLAYER.includes(c.effect) && !view.players.some((_, i) => playerLegal(i))) return 'No rival has a card you can target.';
   if (c.effect === 'twist' && !view.players.some(p => p.faceups.length)) return 'There are no face-up effects to remove.';
   if (c.effect === 'clerical' && (!view.players[view.you].pile.length || !view.players.some(p => !p.isYou && p.pile.length))) {
@@ -567,7 +610,10 @@ function renderHand(v) {
   const hand = $('#hand');
   hand.innerHTML = '';
   const mine = v.players[v.you];
-  if (!mine || !mine.hand) { hand.innerHTML = '<span class="hand-empty">Spectating.</span>'; return; }
+  if (!mine || !mine.hand) {
+    hand.innerHTML = '<span class="hand-empty">Hands are private.</span>';
+    return;
+  }
   let number = 0;
   const discarding = v.pendingChoice?.yours && v.pendingChoice.type === 'discardAction';
   for (const c of mine.hand) {
@@ -582,11 +628,17 @@ function renderHand(v) {
         if (discarding) { choose({ card: c.uid }, `Discard ${c.name} from your hand?`); return; }
         if (!playable) {
           const front = v.line[0];
-          if (lock) { fail('Locked Replies blocks tricks that change the line. Choose another card or Skip Action.'); return; }
-          if (v.current !== v.you) fail(`It is ${v.players[v.current].name}'s turn. You will be prompted when it is yours — the log has the play-by-play.`);
+          if (v.phase === 'gameover') inspect(c);
+          else if (v.pendingChoice) fail(v.pendingChoice.yours
+            ? 'Finish your open decision before choosing a trick.'
+            : 'Waiting for another player to finish a decision.');
+          else if (v.current !== v.you) fail(`It is ${v.players[v.current].name}'s turn. You will be prompted when it is yours — the log has the play-by-play.`);
+          else if (v.phase === 'collect') fail(v.skipCollect || !front
+            ? 'Your trick step is spent. Choose End turn to draw.'
+            : 'Your trick step is spent. Choose Depose to take the front figure.');
+          else if (v.actionsLeft <= 0) fail('Embargoed this turn. Choose Depose to take the front figure.');
           else if (judge) fail(`${front.name} (Unpopular Judge) is at the front — no Action cards may be played. Choose Depose instead.`);
-          else if (v.phase === 'collect') fail('Your trick step is spent (one Action per turn). Click Depose to take the front figure.');
-          else if (v.actionsLeft <= 0) fail('No Action card this turn — you were Embargoed, or your one trick is spent. Click Depose.');
+          else if (lock) fail('Locked Replies blocks tricks that change the line. Choose another card or Skip Action.');
           else inspect(c);
           return;
         }
@@ -1035,6 +1087,8 @@ $('#helpBtn').addEventListener('click', help);
 function resetTable() {
   closeModal();
   clearToast();
+  $('#roomStatus').hidden = true;
+  $('#memberList').replaceChildren();
   view = null;
   sel = null;
   lastLog = [];
@@ -1052,7 +1106,7 @@ function resetTable() {
 }
 
 function startLocal(next, preserveRoom = false) {
-  driver?.es?.close();
+  driver?.pause?.();
   if (!preserveRoom) {
     try { sessionStorage.removeItem('gr-room'); } catch { /* private mode */ }
     const localUrl = new URL(location.href);
@@ -1068,7 +1122,7 @@ function startLocal(next, preserveRoom = false) {
 function startTutorial() {
   if (!tutorial && driver) {
     if (driver.room) returnRoom = driver.room;
-    else { driver.pause(); returnLocal = { driver, dayShown }; }
+    else returnLocal = { driver, dayShown };
   }
   tutorial = true;
   lessonDone = false;
@@ -1273,7 +1327,7 @@ $('#copyLinkBtn').addEventListener('click', async () => {
   await navigator.clipboard.writeText($('#shareLink').value).catch(() => {});
   $('#copyLinkBtn').textContent = 'Copied';
 });
-$('#homeBtn').addEventListener('click', () => {
+function leaveTable() {
   driver?.pause?.();
   tutorial = false;
   if (returnRoom) { enterLobby(returnRoom); return; }
@@ -1286,14 +1340,14 @@ $('#homeBtn').addEventListener('click', () => {
     return;
   }
   try { sessionStorage.removeItem('gr-room'); } catch { /* private mode */ }
-  if (driver?.es) driver.es.close();
   driver = null;
   resetTable();
   const url = new URL(location.href);
   url.searchParams.delete('room');
   history.replaceState(null, '', url);
   show('home');
-});
+}
+$('#homeBtn').addEventListener('click', leaveTable);
 
 document.addEventListener('keydown', (e) => {
   if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }

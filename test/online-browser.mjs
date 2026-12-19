@@ -5,7 +5,8 @@ import { once } from 'node:events';
 import { createServer } from '../server/server.js';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const server = createServer({ gameSeed: () => 40, botDelayMs: 50 }).listen(0, '127.0.0.1');
+let seed = 40;
+const server = createServer({ gameSeed: () => seed, botDelayMs: 50 }).listen(0, '127.0.0.1');
 await once(server, 'listening');
 const url = 'http://127.0.0.1:' + server.address().port;
 let browser;
@@ -27,16 +28,22 @@ try {
       await page.goto(url);
     }
 
-    await host.locator('#nameInput').fill('Host');
-    await press(host.locator('#createBtn'));
-    await host.locator('#roomCode').waitFor();
-    const code = await host.locator('#roomCode').textContent();
-    assert.match(code, /^[A-Z0-9]{4}$/);
-    await guest.locator('#nameInput').fill('Guest');
-    await guest.locator('#joinCode').fill(code);
-    await press(guest.locator('#joinBtn'));
-    await host.locator('#memberList', { hasText: 'Guest' }).waitFor();
-    await press(host.locator('#startBtn'));
+    async function deal(nextSeed) {
+      seed = nextSeed;
+      await host.locator('#nameInput').fill('Host');
+      await press(host.locator('#createBtn'));
+      await host.locator('#roomCode').waitFor();
+      const code = await host.locator('#roomCode').textContent();
+      assert.match(code, /^[A-Z0-9]{4}$/);
+      await guest.locator('#nameInput').fill('Guest');
+      await guest.locator('#joinCode').fill(code);
+      await press(guest.locator('#joinBtn'));
+      await host.locator('#memberList', { hasText: 'Guest' }).waitFor();
+      await press(host.locator('#startBtn'));
+      await guest.locator('#line .front').waitFor();
+    }
+
+    await deal(40);
     await host.locator('#line .front[data-card="n:spy"]').waitFor();
     await guest.locator('#hand [data-card="a:algorithm#0"]').waitFor();
     const initial = await hand(host);
@@ -62,6 +69,8 @@ try {
     await host.locator('#choice').waitFor();
     assert.doesNotMatch(await host.locator('#screen-game').innerText(), /Algorithm Update/);
     assert.equal(await host.locator('#controls button').count(), 0);
+    await press(host.locator('#hand button').first());
+    assert.match(await host.locator('#toast').textContent(), /waiting.*decision/i);
     await guest.reload();
     await reply.waitFor();
     assert.deepEqual(await hand(guest), guestInitial);
@@ -94,7 +103,9 @@ try {
     await host.reload();
     await host.locator('#players .pile-row .card').waitFor();
     assert.equal((await hand(host)).length, 5);
-    await guest.close();
+    // An offline guest will miss the live replacement event.
+    const oldRoom = guest.url();
+    await guest.goto('about:blank');
     await press(host.getByRole('button', { name: /replace with bot/i }));
     assert.match(await host.locator('#controls').textContent(), /lose this seat permanently/);
     await cancel(host);
@@ -103,6 +114,70 @@ try {
     await confirm(host);
     await host.locator('#players .bot').waitFor();
     await host.locator('#controls button', { hasText: /Skip Action/i }).waitFor();
+    await guest.goto(oldRoom);
+    await guest.locator('#toast', { hasText: /seat.*(bot|available)/i }).waitFor();
+    await guest.locator('#screen-home').waitFor();
+    assert.equal(new URL(guest.url()).searchParams.has('room'), false);
+    assert.equal(await guest.evaluate(() => 'gr-room' in sessionStorage), false);
+    await press(host.locator('#homeBtn'));
+
+    // This deal opens with a day-ending figure. Both clients see the
+    // real transition. A later rejoin must not replay it for the new turn.
+    await deal(64);
+    await press(host.locator('#controls .primary'));
+    await confirm(host);
+    for (const p of [host, guest]) {
+      await p.getByRole('dialog', { name: 'Day 1 results' }).waitFor();
+      assert.match(await p.locator('#modalBody').innerText(), /Guest.*Day 2/);
+      await press(p.locator('#modalClose'));
+    }
+    await press(guest.locator('#controls .primary'));
+    await confirm(guest);
+    await host.locator('#controls .primary').waitFor();
+    for (const p of [host, guest]) {
+      const cards = await hand(p);
+      await p.reload();
+      await p.locator('#lineMeta', { hasText: /Day 2/ }).waitFor();
+      assert.deepEqual(await hand(p), cards);
+      assert.equal(await p.getByRole('dialog').count(), 0);
+    }
+
+    // A temporary stream outage must keep the seat. Let the real room
+    // snapshot and the subsequent stream succeed on the same server.
+    const kept = await hand(guest);
+    await guest.route('**/events?*', route => route.fulfill({ status: 503 }), { times: 1 });
+    await guest.reload();
+    await guest.locator('#roomStatus', { hasText: /Reconnecting/ }).waitFor();
+    await guest.locator('#lineMeta', { hasText: /Day 2/ }).waitFor();
+    assert.deepEqual(await hand(guest), kept);
+    assert.equal(await guest.locator('#roomStatus').isVisible(), false);
+    assert.equal(await guest.getByRole('dialog').count(), 0);
+
+    // Replacing an online guest still sends the original live event.
+    await press(host.getByRole('button', { name: /replace with bot/i }));
+    await confirm(host);
+    await guest.locator('#toast', { hasText: /seat to a bot/i }).waitFor();
+    await guest.locator('#screen-home').waitFor();
+    await press(host.locator('#homeBtn'));
+
+    await deal(10);
+    await press(host.locator('#hand [data-card="a:locked#0"]'));
+    await press(host.locator('[data-seat="1"] .target-player'));
+    await confirm(host);
+    await guest.locator('#hintSub', { hasText: 'Locked Replies' }).waitFor();
+    await press(guest.locator('#hand [data-card="a:crash#0"]'));
+    assert.match(await guest.locator('#toast').textContent(), /Host's turn/);
+    await press(host.locator('#hand [data-card="a:jet#0"]'));
+    assert.match(await host.locator('#toast').textContent(), /spent.*Depose/);
+    await guest.close();
+
+    // Simulate an expired room on the local origin without advancing
+    // the shared host clock or waiting hours for the room reaper.
+    await host.route('**/api/rooms/**', route => route.fulfill({ status: 404, json: { error: 'Room not found' } }));
+    await host.reload();
+    await host.locator('#toast', { hasText: /room.*expired/i }).waitFor();
+    await host.locator('#screen-home').waitFor();
+    assert.equal(await host.evaluate(() => 'gr-room' in sessionStorage), false);
     assert.deepEqual(errors, []);
     await host.close();
     console.log(`${width}×844: online targets, confirmation, interrupt ${touch ? 'pass' : 'play'}, refresh, resume and rescue passed`);

@@ -77,6 +77,30 @@ try {
     await cancel();
     assert.equal(await focus(), 'a:jet#0');
 
+    // An unavailable card should explain this deal and this step.
+    for (const [seed, action, reason] of [
+      [77, 'subscriptions', /Jeff Bezos.*not in the line/],
+      [219, 'margin', /no red.*Finance/i],
+      [7, 'security-front', /no Private Security/i],
+      [215573, 'subscriptions', /Erik Prince.*Jeff Bezos.*already at the front/],
+    ]) {
+      await start(seed);
+      await click(`#hand [data-card="a:${action}#0"]`);
+      const hint = await loc('#toast').textContent();
+      assert.match(hint, reason);
+      if (seed !== 215573) assert.doesNotMatch(hint, /Spy|Erik Prince/);
+      assert.equal(await page.locator('#hand .card').count(), 5);
+    }
+
+    await start(3);
+    await click('#hand [data-card="a:ipo#0"]');
+    await click('#controls .primary');
+    await confirm();
+    await click('#hand [data-card="a:algorithm#0"]');
+    assert.match(await loc('#toast').textContent(), /finish.*decision/i);
+    assert.doesNotMatch(await loc('#toast').textContent(), /Embargoed|Depose/);
+    assert.equal(await page.locator('#choice .card').count(), 3);
+
     await start(42);
     const whistle = '#line [data-card="n:tragic"]';
     assert.equal(await loc(whistle + ' .pts').textContent(), '-1');
@@ -234,6 +258,8 @@ try {
     await loc('#controls .primary').waitFor();
     assert.equal(await loc('#handoff').isVisible(), false);
     assert.match(await loc('#hintSub').textContent(), /Locked Replies/);
+    await click('#hand [data-card="a:trending#0"]');
+    assert.match(await loc('#toast').textContent(), /spent.*Depose/);
     await click('#controls .primary');
     await confirm();
     await reveal();
