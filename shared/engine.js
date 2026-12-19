@@ -786,7 +786,7 @@ export function viewFor(state, meIdx = null) {
   const active = state.players[state.current];
   // One face's marginal value, including changes to other cards in the
   // pile. Never simulate a draw or reveal the next hidden deck card.
-  const line = state.line.map(uid => {
+  function quoteFigure(uid) {
     const projected = scorePile({ ...active, pile: [...active.pile, uid] });
     // Keep the printed label for old clients. The new face also quotes
     // its own prospective value, separately from the whole pile delta.
@@ -795,7 +795,8 @@ export function viewFor(state, meIdx = null) {
       value: projected.rows[active.pile.length].value,
       gain: projected.total - scores[state.current].total,
     };
-  });
+  }
+  const line = state.line.map(quoteFigure);
   const byUid = new Map(line.map(c => [c.uid, c]));
   const view = {
     version: state.version, day: state.day, phase: state.phase,
@@ -831,7 +832,7 @@ export function viewFor(state, meIdx = null) {
   } else if (c) {
     view.pendingChoice = { type: c.type, player: c.player, yours: c.player === meIdx };
     if (c.player === meIdx && c.type === 'peekAdd') {
-      view.pendingChoice.options = c.options.map((u) => cardView(u, 'noble'));
+      view.pendingChoice.options = c.options.map(quoteFigure);
     }
     if (c.player === meIdx && c.type === 'peekDiscard') {
       view.pendingChoice.target = c.target;

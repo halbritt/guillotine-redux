@@ -472,12 +472,16 @@ function render() {
       chip.append(row);
     }
     if (canTarget) {
-      chip.prepend(btn(`Target ${p.name}`, 'targetable target-player', () => {
-        if (v.pendingChoice?.yours && v.pendingChoice.type === 'clown') {
-          const pile = [...p.pile, { uid: 'n:clown' }];
-          choose({ player: i }, `Give The Laid-Off Mascot to ${p.name}? ${scoreChange(p, { pile })}`);
-        }
-        else playSel({ player: i });
+      const transfer = v.pendingChoice?.yours && v.pendingChoice.type === 'clown';
+      const pile = transfer ? [...p.pile, { uid: 'n:clown' }] : null;
+      const change = transfer ? signed(scorePublicPile({ ...p, pile }) - p.score) : '';
+      const label = transfer ? `Give to ${p.name} (${change})` : `Target ${p.name}`;
+      chip.prepend(btn(label, 'targetable target-player', () => {
+        if (transfer) {
+          const owner = v.players[v.you];
+          const remaining = owner.pile.filter(c => c.uid !== 'n:clown');
+          choose({ player: i }, `Give The Laid-Off Mascot to ${p.name}? ${scoreChange(p, { pile })} ${scoreChange(owner, { pile: remaining })}`);
+        } else playSel({ player: i });
       }));
     }
     bar.append(chip);
@@ -655,7 +659,7 @@ function describeCollection(v, recipient = v.current) {
   if (!cards.length) return 'End the turn without taking a figure.';
   const numb = player.faceups.some(c => c.effect === 'indifferent');
   const details = cards.map(c => {
-    if (c.redirect) return `${c.name} (grey, printed −2) must go to a rival of ${player.name}, who chooses the recipient.`;
+    if (c.redirect) return `${c.name} is grey. ${player.name} must pass it to a rival, whose pile determines its value.`;
     let effect = '';
     const def = NOBLE_BY_ID[c.uid.slice(2)];
     if (def.effect === 'discardAction' && player.handCount) effect = ' Discard an Action card.';
@@ -766,10 +770,10 @@ function renderChoice(v) {
       btn('Play Algorithm Update', '', () => choose({ play: true }, 'Play Algorithm Update and shuffle the entire line?')),
       btn('Pass interrupt', '', () => choose({ play: false }, 'Pass and let the active player resume?')),
     );
-  } else if (c.type === 'clown') box.innerHTML = '<strong>The Laid-Off Mascot (−2)</strong> — click a rival above to hand him over. Nobody laughs.';
+  } else if (c.type === 'clown') box.innerHTML = '<strong>The Laid-Off Mascot</strong> — choose a rival above. Each button shows the change to that rival’s score.';
   else if (c.type === 'discardAction') box.innerHTML = '<strong>The Evicted Tenant</strong> — the paperwork demands a sacrifice. Click a card in your hand to discard it.';
   else if (c.type === 'peekAdd') {
-    box.innerHTML = '<strong>Fashionably Late IPO</strong> — click 1 arrival to join the back of the line. (The others are discarded.)';
+    box.innerHTML = '<strong>Fashionably Late IPO</strong> — choose one arrival for the back. Values show what you would score now. The others are discarded.';
     const row = document.createElement('div');
     row.className = 'pile-row';
     for (const o of c.options || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ noble: o.uid }, `Add ${o.name} to the back and discard the other arrivals?`) }));

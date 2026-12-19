@@ -126,11 +126,18 @@ try {
     await confirm();
     assert.equal(await loc('#choice').isVisible(), false);
 
-    await start(3);
-    await key('4');
+    await start(2508);
+    await key('3');
     await key('Enter');
     await confirm();
     assert.equal(await page.locator('#choice .portrait').count(), 3);
+    assert.deepEqual(await page.locator('#choice .pts').allTextContents(), ['-1', '2', '1']);
+    assert.deepEqual(await page.locator('#choice .valuation').allTextContents(), ['-1 now', '+2 now', '+1 now']);
+    assert.match(await loc('#choice [data-card="n:guard5"]').getAttribute('aria-label'), /For Ada, 1 point/);
+    await key('i');
+    await page.getByRole('dialog', { name: 'The Whistleblower' }).waitFor();
+    assert.match(await loc('#modalBody').innerText(), /For Ada, -1 point/);
+    await cancel();
     await key('Enter');
     await consequence(/discard the other arrivals/);
     await cancel();
@@ -138,6 +145,20 @@ try {
     await key('Enter');
     await confirm();
     assert.equal(await loc('#choice').isVisible(), false);
+
+    await start(2021);
+    await key('4');
+    await key('Enter');
+    await confirm();
+    await click('#controls .primary');
+    await consequence(/Mascot.*rival/);
+    await confirm();
+    assert.equal(await loc('.you [data-card="n:clown"] .pts').textContent(), '1');
+    assert.doesNotMatch(await loc('#choice').textContent(), /−2/);
+    assert.match(await loc('.target-player').textContent(), /-2/);
+    await key('Enter');
+    await consequence(/0 to -2.*Ada goes from 1 to 0/);
+    await cancel();
 
     await start(794, true);
     await key('3');

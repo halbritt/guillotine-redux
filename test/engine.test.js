@@ -335,6 +335,27 @@ test('no A5 on skip, with one figure, or while anyone has Locked Replies, includ
   assert.equal(s.pendingChoice.type, 'interrupt', 'removing the lock permits the reaction');
 });
 
+test('only the IPO owner gets the same prospective prices as the line', () => {
+  const s = two(2508);
+  playAction(s, 0, 'a:ipo#0');
+  const choices = () => viewFor(s, 0).pendingChoice.options;
+  assert.deepEqual(choices().map(c => [c.uid, c.pts, c.value, c.gain]), [
+    ['n:tragic', '−?', -1, -1], ['n:fast', 2, 2, 2], ['n:guard5', '★', 1, 1],
+  ]);
+  for (const seat of [1, null]) {
+    const v = viewFor(s, seat);
+    assert.deepEqual(v.pendingChoice, { type: 'peekAdd', player: 0, yours: false });
+    assert.ok(!JSON.stringify(v).includes('n:guard5'));
+  }
+  setPile(s, 0, ['guard', 'guard2', 'martyr']);
+  assert.deepEqual(choices().map(c => [c.value, c.gain]), [[-2, -2], [2, 2], [3, 5]]);
+  s.players[0].faceups.push('a:numb#0');
+  assert.equal(choices()[0].value, 1);
+  const guard = choices()[2];
+  resolveChoice(s, 0, { noble: guard.uid });
+  assert.deepEqual(viewFor(s, 1).line.at(-1), guard);
+});
+
 test('a compulsory choice finishes before A5 and uses the hands left by the effect', () => {
   const { s, uid } = withInterrupt('ipo');
   playAction(s, 0, uid);
