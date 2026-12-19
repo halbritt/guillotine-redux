@@ -35,6 +35,13 @@ Private Security cards stay generic.
 The [hosted game](https://guillotine.harm.org/) runs on proximal. See the
 [deployment runbook](deploy/README.md) for the release layout.
 
+Use **1–9** to pick a trick, **S** to skip, arrow keys to move focus,
+**Enter** to activate and **Esc** to cancel. **Space** picks up and drops
+a card during a reorder. Right-click, long-press or focus a card and
+press **I** to inspect. Open Help with **H** or **?**, the Log with **L**,
+and Settings with **,**. Scroll the hand and line sideways on smaller
+screens. Tap the score seal to check the breakdown.
+
 ## Rulings
 
 - A Judge at the front blocks Step 1. Once an Action is played, Erik Prince
@@ -78,6 +85,8 @@ On the campaign host, run the following from the checkout.
 export PLAYWRIGHT_MODULE="$HOME/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs"
 mise run host:exec --timeout 3m --weight 1 -- node test/browser-client.mjs
 mise run host:exec --timeout 3m --weight 1 -- node test/online-browser.mjs
+mise run host:exec --timeout 3m --weight 1 -- node test/decisions.mjs
+mise run host:exec --timeout 3m --weight 1 -- node test/playthrough.mjs
 ```
 
 On other hosts, set `PLAYWRIGHT_MODULE` to the absolute path of Playwright's

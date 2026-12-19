@@ -43,6 +43,7 @@ let confirmation = null;
 let moving = false;
 let dayShown = 0;
 let tutorial = false;
+let lessonDone = false;
 let returnRoom = null;
 let returnLocal = null;
 let protectUntil = 0;
@@ -262,9 +263,10 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
       ? 'Numb Public makes this grey figure worth +1.' + (transfer ? ' Pass it to a rival.' : '')
       : c.fx;
     const total = quote ? (transfer ? 'Pass on' : signed(c.gain) + ' now') : '';
+    const pointLabel = `${points} point${Math.abs(points) === 1 ? '' : 's'}`;
     const context = quote
       ? (transfer ? 'The recipient must give this figure to a rival.'
-        : `For ${quote.name}, ${points} points on this figure, ${signed(c.gain)} total change before triggers.`)
+        : `For ${quote.name}, ${pointLabel} on this figure, ${signed(c.gain)} total change before triggers.`)
       : '';
     const linked = NOBLE_BY_ID[id].effect === 'pair' || NOBLE_BY_ID[id].pts === 'guards';
     el.dataset.card = c.uid;
@@ -278,7 +280,7 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
       <span class="ctitle">${esc(c.title)}</span>
       ${effect ? `<span class="fx">${esc(effect)}</span>` : ''}
       ${quote ? `<span class="valuation" title="${esc(context)}">${esc(total)}</span>` : ''}`;
-    el.setAttribute('aria-label', `${c.name}, ${c.title}, ${cat.label}, ${points} points. ${context} ${effect || ''} ${portrait.alt}`);
+    el.setAttribute('aria-label', `${c.name}, ${c.title}, ${cat.label}, ${pointLabel}. ${context} ${effect || ''} ${portrait.alt}`);
   } else {
     el.dataset.card = c.uid;
     el.classList.add('action-card');
@@ -570,7 +572,7 @@ function renderHand(v) {
     const lock = c.line && v.players.some(p => p.faceups.some(f => f.effect === 'callous'));
     const playable = myTurn() && v.phase === 'action' && v.actionsLeft > 0 && !judge && !lock;
     const button = cardEl(c, {
-      targetable: discarding || playable,
+      targetable: discarding || (playable && (!tutorial || v.day !== 1 || (!mine.pile.length && c.uid === 'a:posted#0'))),
       selected: sel?.uid === c.uid,
       unplayable: !playable && !discarding,
       onClick: () => {
@@ -950,6 +952,7 @@ function closeModal() {
   document.querySelector('header').inert = false;
   if (decisionTarget() && !modalReturn?.el?.isConnected) focusElement(decisionTarget());
   else restoreFocus(modalReturn);
+  modalReturn = null;
 }
 $('#modalClose').addEventListener('click', closeModal);
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
@@ -1037,6 +1040,7 @@ function resetTable() {
   gameOverShownFor = -1;
   renderedVersion = null;
   roving.clear();
+  modalReturn = null;
   $('#homeBtn').textContent = 'Leave game';
   for (const id of ['hand', 'choice', 'controls', 'log', 'players', 'line', 'hint', 'hintSub', 'srLive', 'coach', 'handoffSummary']) {
     $('#' + id).replaceChildren();
@@ -1063,17 +1067,33 @@ function startTutorial() {
     else { driver.pause(); returnLocal = { driver, dayShown }; }
   }
   tutorial = true;
+  lessonDone = false;
   startLocal(makeSoloDriver(myName(), 1, { lesson: true }), !!returnRoom);
   if (returnRoom || returnLocal) $('#homeBtn').textContent = returnRoom ? 'Return to room' : 'Return to game';
 }
 
 function renderCoach(v) {
   const coach = $('#coach');
-  coach.hidden = !tutorial;
-  if (!tutorial) return;
+  coach.hidden = !tutorial || lessonDone;
+  for (const old of document.querySelectorAll('.lesson-next')) {
+    old.classList.remove('lesson-next');
+    old.removeAttribute('aria-describedby');
+    old.querySelector('.next-label')?.remove();
+  }
+  if (coach.hidden) return;
   const count = v.players[0].pile.length;
   let cue = '';
-  if (v.day > 1) cue = 'Practice complete. You moved a figure, confirmed a collection, drew automatically and started a new day. Keep playing or start a fresh game.';
+  if (v.day > 1) {
+    cue = 'Practice complete. You moved, collected and drew. Security scores one point each for every Security card you hold. Highest score after Day 3 wins.';
+    const resume = btn('Keep playing', 'primary', () => {
+      lessonDone = true;
+      render();
+      focusElement($('#line .front'));
+    });
+    coach.replaceChildren(cue, resume);
+    announce(cue);
+    return;
+  }
   else if (confirmation) cue += 'Check the result. Confirm or Cancel.';
   else if (v.current !== 0) cue += ' Citizen Bot now takes its turn. See each draw and collection in the Log.';
   else if (count === 0 && sel?.noble) cue += ' Choose distance 2, then Confirm to move Larry Ellison to the front.';
@@ -1085,9 +1105,31 @@ function renderCoach(v) {
     : ' Choose Depose Mark Zuckerberg for +4, then Confirm.';
   else if (v.phase === 'action') cue += ' Choose Skip Action (S) and keep your tricks for later.';
   else cue += ' Depose Peter Thiel. His effect also collects the next Private Security card. Open your score to see how Private Security scores.';
-  const exit = returnRoom || returnLocal ? $('#homeBtn').textContent : v.day > 1 ? 'New game' : 'Skip tutorial';
-  coach.replaceChildren(cue, btn(exit, 'ghost', () => $('#homeBtn').click()));
+  const text = Object.assign(document.createElement('span'), { id: 'coachCue', textContent: cue.trim() });
+  const exit = returnRoom || returnLocal ? 'End lesson' : 'Skip tutorial';
+  coach.replaceChildren(text, btn(exit, 'ghost', skipLesson));
   announce(cue);
+  if (v.current !== 0) return;
+  let next;
+  if (confirmation) next = $('#confirmMove');
+  else if (v.phase === 'collect') next = $('#controls .primary');
+  else if (count) next = $('#controls .ghost');
+  else if (sel?.noble) next = [...$('#controls').children].find(b => b.textContent === '2');
+  else if (sel) next = $('#line [data-card="n:duke"]');
+  else next = $('#hand [data-card="a:posted#0"]');
+  if (!next) return;
+  next.classList.add('lesson-next');
+  next.setAttribute('aria-describedby', confirmation ? 'consequence coachCue' : 'coachCue');
+  const marker = document.createElement('span');
+  marker.className = 'next-label';
+  marker.setAttribute('aria-hidden', 'true');
+  marker.textContent = 'Next';
+  next.prepend(marker);
+}
+
+function skipLesson() {
+  if (returnRoom || returnLocal) $('#homeBtn').click();
+  else { driver.pause(); startSolo(); }
 }
 
 function coverFor(name, events, reveal) {
@@ -1272,7 +1314,7 @@ document.addEventListener('keydown', (e) => {
   if (!view || screens.game.hidden) return;
   if (key === 'escape') {
     if (sel || confirmation) cancelSelection();
-    else if (tutorial) $('#homeBtn').click();
+    else if (tutorial && view.day === 1) skipLesson();
     return;
   }
   if (confirmation) return;

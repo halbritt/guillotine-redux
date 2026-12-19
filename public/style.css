@@ -231,6 +231,18 @@ footer.note a { color: var(--gold); }
 #coach button { flex: none; margin-left: auto; }
 #coach:not([hidden]) ~ .hint-bar { display: none; }
 .hint-bar { grid-area: hint; }
+#screen-game .lesson-next {
+  outline: 3px solid #004b3b; outline-offset: 1px;
+  background: #fff2a6; border-color: #004b3b; color: var(--ink);
+  box-shadow: 0 0 0 5px #ffec9d;
+}
+#screen-game .lesson-next:focus-visible { outline: 3px dashed black; outline-offset: 1px; }
+.next-label {
+  align-self: center; background: #004b3b; color: #fff; padding: .16rem .4rem;
+  border-radius: 3px; font: 800 .76rem/1.1 var(--sans); text-transform: uppercase;
+}
+.card .next-label { align-self: stretch; text-align: center; margin-bottom: .15rem; }
+.card { -webkit-tap-highlight-color: transparent; }
 .board {
   grid-area: board; min-width: 0; padding: .75rem;
   background: var(--parchment); border: 2px solid var(--ink);
@@ -462,6 +474,24 @@ body:has(.modal:not([hidden])) { overflow: hidden; }
 .toast .toast-sub { display: block; font-weight: 400; font-size: .84rem; color: #e8c4a8; margin-top: .15rem; }
 
 /* ---------- Responsive ---------- */
+@media (min-width: 981px) {
+  .player-chip:has(.pile-row) { grid-template-columns: minmax(6.4rem, 1fr) auto minmax(4.4rem, 1.5fr); flex-basis: 16rem; }
+  .player-chip > .pile-row { grid-column: 3; grid-row: 1/3; margin: -.35rem -.24rem -.35rem 0; }
+  .hand .action-card { width: max(9.7rem, calc((100% - 2.2rem) / 5)); }
+}
+@media (min-width: 981px) and (max-height: 900px) {
+  header.top { padding-block: .28rem; }
+  main { padding-top: .42rem; }
+  #screen-game { gap: .34rem; }
+  .board { padding-block: .52rem; }
+  .line { padding-block: .44rem; }
+  .line .card { width: min(8.2rem, var(--card-w)); }
+  .hand .action-card { padding-block: .28rem; }
+  .hand .action-card .fx { padding-block: .25rem; }
+  .hand-wrap h3 { font-size: .98rem; }
+  .hand-wrap { padding-block: .26rem; }
+  #coach { padding-block: .54rem; }
+}
 @media (max-width: 980px) {
   #screen-game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "players" "hint" "board" "side"; }
   .log { max-height: 220px; }

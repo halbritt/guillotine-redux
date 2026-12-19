@@ -1,0 +1,196 @@
+// Replay ordinary local deals by fixing just the opening timestamp.
+// Keyboard, mouse and touch input all go through the actual application.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from '../server/server.js';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const server = createServer().listen(0, '127.0.0.1');
+await once(server, 'listening');
+const url = 'http://127.0.0.1:' + server.address().port;
+let browser;
+try {
+  browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
+  for (const width of [1280, 390]) {
+    const touch = width === 390;
+    const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: touch, isMobile: touch });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.setDefaultTimeout(7000);
+    const loc = s => page.locator(s).first();
+    const click = async s => touch ? loc(s).tap() : loc(s).click();
+    const key = k => page.keyboard.press(k);
+    const focus = () => page.evaluate(() => document.activeElement.dataset.card || document.activeElement.id);
+    const confirm = () => click('#confirmMove');
+    const cancel = () => key('Escape');
+    const consequence = async re => assert.match(await loc('#consequence').textContent(), re);
+    const reveal = async () => {
+      await loc('#handoff').waitFor();
+      assert.equal(await page.locator('#hand .card, #line .card, #modalBody *, #choice button, #controls button').count(), 0);
+      await click('#revealSeat');
+      await page.waitForTimeout(620);
+    };
+    async function start(seed, shared = false) {
+      await page.clock.setFixedTime(new Date(seed));
+      await page.goto(url);
+      await page.locator('#nameInput').fill('Ada');
+      if (shared) {
+        await loc('#localNames').fill('Bo');
+        await click('#localSetup button');
+        await reveal();
+      } else {
+        await loc('#botCount').selectOption('1');
+        await click('#soloBtn');
+      }
+      await loc('#hand .card').waitFor();
+    }
+
+    await start(10);
+    await key('1');
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('target-player')), true);
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter'); // repeat must never activate Confirm
+    await page.keyboard.up('Enter');
+    await consequence(/Swap your 4 remaining cards for .*5 cards/);
+    await key('Enter');
+    assert.equal(await page.locator('#hand [data-card="a:crash#0"]').count(), 1);
+    await start(10);
+    await key('1');
+    await key('Enter');
+    await cancel();
+    await cancel();
+    assert.equal(await focus(), 'a:databroker#0');
+    assert.equal(await page.locator('#hand .card').count(), 5);
+    await key('i');
+    await page.getByRole('dialog', { name: 'Data Broker Deal' }).waitFor();
+    await key('Tab');
+    assert.equal(await focus(), 'modalClose');
+    await cancel();
+    assert.equal(await focus(), 'a:databroker#0');
+    await key('ArrowRight');
+    assert.equal(await focus(), 'a:jet#0');
+    await key('l');
+    await page.getByRole('dialog', { name: 'Proceedings log' }).waitFor();
+    await cancel();
+    await key(',');
+    await page.getByRole('dialog', { name: 'Settings' }).waitFor();
+    await cancel();
+    assert.equal(await focus(), 'a:jet#0');
+
+    await start(42);
+    const whistle = '#line [data-card="n:tragic"]';
+    assert.equal(await loc(whistle + ' .pts').textContent(), '-1');
+    await key('5');
+    await key('Enter');
+    await consequence(/Numb Public/);
+    await confirm();
+    assert.equal(await loc(whistle + ' .pts').textContent(), '1');
+    assert.equal(await loc(whistle + ' .valuation').textContent(), '+1 now');
+    assert.match(await loc(whistle).getAttribute('aria-label'), /For Ada, 1 point.*Numb Public/);
+    await click(whistle);
+    await page.getByRole('dialog', { name: 'The Whistleblower' }).waitFor();
+    assert.match(await loc('#modalBody').innerText(), /Numb Public/);
+    await cancel();
+
+    await start(64);
+    await click('#controls .primary');
+    await consequence(/Sam Altman.*End the day/);
+    await cancel();
+    assert.equal(await loc('#line .front').getAttribute('data-card'), 'n:robespierre');
+
+    await start(1107);
+    await key('4');
+    await key('Enter');
+    await consequence(/Hand the front to .*Peter Thiel.*Private Security.*\+3/);
+    await cancel();
+    await cancel();
+    assert.equal(await loc('#line .front').getAttribute('data-card'), 'n:fast');
+    assert.equal(await page.locator('#players .mini').count(), 0);
+
+    await start(23);
+    await key('3');
+    await key('Enter');
+    await confirm();
+    const first = await focus();
+    assert.match(first, /^a:/);
+    await key('ArrowRight');
+    assert.notEqual(await focus(), first);
+    await key('Enter');
+    await consequence(/Remove/);
+    await cancel();
+    assert.equal(await page.locator('#choice .card').count(), 5);
+    await key('Enter');
+    await confirm();
+    assert.equal(await page.locator('#choice .card').count(), 4);
+    await key('Enter');
+    await confirm();
+    assert.equal(await loc('#choice').isVisible(), false);
+
+    await start(3);
+    await key('4');
+    await key('Enter');
+    await confirm();
+    assert.equal(await page.locator('#choice .portrait').count(), 3);
+    await key('Enter');
+    await consequence(/discard the other arrivals/);
+    await cancel();
+    assert.equal(await page.locator('#choice .portrait').count(), 3);
+    await key('Enter');
+    await confirm();
+    assert.equal(await loc('#choice').isVisible(), false);
+
+    await start(794, true);
+    await key('3');
+    await key('Enter');
+    await consequence(/Bo.*Evicted Tenant.*Discard an Action/);
+    await confirm();
+    await reveal();
+    assert.match(await loc('.player-chip.you .p-name').textContent(), /Bo/);
+    assert.match(await focus(), /^a:/);
+    await key('Enter');
+    await consequence(/Discard .* from your hand/);
+    await cancel();
+    assert.equal(await page.locator('#hand .card').count(), 5);
+    await key('Enter');
+    await confirm();
+    await reveal();
+    assert.match(await loc('.player-chip.you .p-name').textContent(), /Ada/);
+    await loc('#controls .primary').waitFor();
+
+    await start(4871, true);
+    await key('2');
+    await key('Enter');
+    await consequence(/Bo.*Mascot.*rival/);
+    await confirm();
+    await reveal();
+    await key('Enter');
+    await consequence(/Mascot to Ada.*-2/);
+    await cancel();
+    await key('Enter');
+    await confirm();
+    await reveal();
+    assert.equal(await loc('.player-chip.you .p-score').textContent(), '-2');
+
+    await start(718, true);
+    await key('3');
+    await key('ArrowRight');
+    await key('Enter');
+    await confirm();
+    await loc('#controls .primary').waitFor();
+    assert.equal(await loc('#handoff').isVisible(), false);
+    assert.match(await loc('#hintSub').textContent(), /Locked Replies/);
+    await click('#controls .primary');
+    await confirm();
+    await reveal();
+    await click('#hand [data-card="a:algorithm#0"]');
+    assert.match(await loc('#toast').textContent(), /Locked Replies/);
+    assert.equal(await page.locator('#confirmMove').count(), 0);
+    assert.deepEqual(errors, []);
+    console.log(width, 'hands, set prices, day-end warning, gift chains, private choices, lock and keyboard passed');
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  server.closeAllConnections();
+  await new Promise(resolve => server.close(resolve));
+}

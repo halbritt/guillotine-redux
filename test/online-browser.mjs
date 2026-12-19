@@ -68,10 +68,19 @@ try {
     await press(reply);
     await cancel(guest);
     assert.deepEqual(await hand(guest), guestInitial);
+    // Keep a named card dialog open across a remote redraw. Escape must
+    // return to the same card, even though its button was replaced.
+    const inspected = host.locator('#hand button').first();
+    const uid = await inspected.getAttribute('data-card');
+    await inspected.press('i');
+    await host.getByRole('dialog').waitFor();
     await press(touch ? guest.locator('#choice button', { hasText: /Pass/i }) : reply);
     await confirm(guest);
     const collect = host.locator('#controls button', { hasText: /Depose/i });
     await collect.waitFor();
+    assert.equal(await host.evaluate(() => document.activeElement.id), 'modalClose');
+    await host.keyboard.press('Escape');
+    assert.equal(await host.evaluate(() => document.activeElement.dataset.card), uid);
     await guest.locator('#choice').waitFor({ state: 'hidden' });
     assert.equal((await hand(guest)).includes('a:algorithm#0'), touch);
     await press(collect);

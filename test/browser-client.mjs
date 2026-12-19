@@ -84,7 +84,16 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#hand .card').count(), 5);
     await click(page.locator('#homeBtn'));
+    const suggested = async selector => {
+      assert.equal(await page.locator('.lesson-next').count(), 1);
+      const next = page.locator(selector + '.lesson-next');
+      assert.equal(await next.count(), 1, selector);
+      assert.match(await next.getAttribute('aria-describedby'), /coachCue/);
+      assert.equal(await next.locator('.next-label').isVisible(), true);
+    };
     await click(page.locator('#tutorialBtn'));
+    await suggested('#hand [data-card="a:posted#0"]');
+    assert.equal(await page.locator('#hand .targetable').count(), 1);
     await page.locator('#line .front').waitFor();
     assert.equal(await page.locator('#line .front').getAttribute('data-card'), 'n:martyr');
     await assertFront(page, { top: true });
@@ -93,12 +102,16 @@ try {
     assert.equal(await page.locator('#hand .card').count(), 5);
     if (width === 1280) await page.keyboard.press('2');
     else await click(page.locator('#hand [data-card="a:posted#0"]'));
+    await suggested('#line [data-card="n:duke"]');
     await click(page.locator('#line [data-card="n:regent"]'));
     assert.equal(await page.locator('#confirmMove').count(), 0);
     await click(page.locator('#line [data-card="n:duke"]'));
+    await suggested('#controls .primary');
+    assert.equal(await page.locator('.lesson-next').evaluate(b => b.lastChild.textContent), '2');
     await click(page.getByRole('button', { name: '1', exact: true }));
     assert.equal(await page.locator('#confirmMove').count(), 0);
     await click(page.getByRole('button', { name: '2', exact: true }));
+    await suggested('#confirmMove');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'confirmMove');
     await page.keyboard.press('1');
     assert.match(await page.locator('#controls').textContent(), /Posted Through It/);
@@ -107,11 +120,13 @@ try {
     await click(page.getByRole('button', { name: '2', exact: true }));
     await click(page.locator('#confirmMove'));
     assert.equal(await page.locator('#line .front').getAttribute('data-card'), 'n:duke');
+    await suggested('#controls .primary');
     await assertFront(page);
     await click(page.locator('#controls button', { hasText: 'Depose' }));
     await click(page.locator('#confirmMove'));
     await page.getByRole('button', { name: 'Skip Action (S)' }).waitFor();
     assert.equal(await page.locator('#hand .card').count(), 5);
+    await suggested('#controls .ghost');
     await click(page.getByRole('button', { name: 'Skip Action (S)' }));
     await click(page.locator('#controls button', { hasText: 'Depose' }));
     await click(page.locator('#confirmMove'));
@@ -123,6 +138,14 @@ try {
     await page.getByRole('dialog', { name: 'Day 1 results' }).waitFor();
     await page.keyboard.press('Escape');
     await page.getByText('Practice complete.', { exact: false }).waitFor();
+    assert.equal(await page.locator('.lesson-next').count(), 0);
+    await click(page.getByRole('button', { name: 'Keep playing' }));
+    assert.equal(await page.locator('#coach').isVisible(), false);
+    await click(page.locator('#homeBtn'));
+    await click(page.locator('#tutorialBtn'));
+    await click(page.getByRole('button', { name: 'Skip tutorial' }));
+    assert.equal(await page.locator('#coach').isVisible(), false);
+    assert.ok(await page.locator('#line .card').count() >= 12);
 
     await click(page.locator('#homeBtn'));
     await page.locator('#localNames').fill('Second Seat');
