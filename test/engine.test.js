@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, viewFor, scorePlayer, nobleValue, endActionPhase, doCollect, playAction, resolveChoice } from '../shared/engine.js';
+import { createGame, viewFor, scorePlayer, nobleValue, endActionPhase, doCollect, playAction, checkPlay, resolveChoice, IllegalMove } from '../shared/engine.js';
 import { botStep } from '../shared/ai.js';
 import { NOBLES, TOTAL_ACTIONS } from '../shared/cards.js';
 
@@ -171,4 +171,70 @@ test('views hide rival hands but show counts and piles', () => {
   assert.equal(v.players[1].handCount, 5);
   assert.ok(v.line.length >= 12);
   assert.ok(!JSON.stringify(v).includes('"seed"'));
+});
+
+test('movement preview, preflight, reorder and play all use the same post-Spy line', () => {
+  const s = two(12);
+  forceLine(s, ['spy', 'king', 'duke', 'baron', 'regent']);
+  const uid = giveAction(s, 0, 'pushed');
+  const order = giveAction(s, 0, 'moderators');
+  const before = structuredClone(s);
+  const v = viewFor(s, 0);
+  assert.deepEqual(v.line.map(c => c.uid), s.line);
+  assert.deepEqual(v.actionLine.map(c => c.uid), ['n:king', 'n:duke', 'n:baron', 'n:regent', 'n:spy']);
+  assert.throws(() => checkPlay(s, 0, uid, { noble: 'n:duke' }), /exactly 2/);
+  assert.doesNotThrow(() => checkPlay(s, 0, uid, { noble: 'n:spy' }));
+  assert.throws(() => playAction(s, 0, order, { order: s.line.slice(0, 4) }), IllegalMove);
+  assert.deepEqual(s, before);
+  const newOrder = v.actionLine.slice(0, 4).map(c => c.uid).reverse();
+  playAction(s, 0, order, { order: newOrder });
+  assert.deepEqual(s.line, [...newOrder, 'n:spy']);
+  assert.equal(s.log.filter(x => x.includes('slips offshore')).length, 1);
+});
+
+test('the Judge checks the play, and cannot retroactively cancel it when the Spy jumps', () => {
+  const s = two(12);
+  forceLine(s, ['judge2', 'spy', 'duke']);
+  const uid = giveAction(s, 0, 'afteryou');
+  assert.throws(() => playAction(s, 0, uid, { player: 1 }), /Unpopular Judge/);
+  forceLine(s, ['spy', 'judge2', 'duke']);
+  playAction(s, 0, uid, { player: 1 });
+  assert.deepEqual(s.players[1].pile, ['n:judge2']);
+  assert.deepEqual(s.line, ['n:duke', 'n:spy']);
+});
+
+test('an impossible reorder, shuffle, or extra collection cannot consume a card', () => {
+  for (const id of ['moderators', 'doomscroll', 'parachute', 'algorithm', 'perpwalk', 'double']) {
+    const s = two(4);
+    forceLine(s, ['king']);
+    const uid = giveAction(s, 0, id);
+    const before = structuredClone(s);
+    assert.throws(() => playAction(s, 0, uid, { order: ['n:king'] }), /at least 2/);
+    assert.deepEqual(s, before);
+  }
+});
+
+test('malformed target and order payloads are refused before mutation', () => {
+  const s = two(4);
+  forceLine(s, ['baron', 'king']);
+  const uid = giveAction(s, 0, 'moderators');
+  const twist = giveAction(s, 0, 'community-note');
+  const before = structuredClone(s);
+  assert.throws(() => playAction(s, 0, uid, { order: [['n:king'], 'n:baron'] }), IllegalMove);
+  assert.throws(() => playAction(s, 0, uid, { order: ['n:king', 'n:king'] }), IllegalMove);
+  assert.throws(() => playAction(s, 0, twist, { player: 'name' }), IllegalMove);
+  assert.deepEqual(s, before);
+});
+
+test('an appeal puts the General or Captain back in line and summons a reinforcement', () => {
+  for (const figure of ['n:general', 'n:captain']) {
+    const s = two(21);
+    forceLine(s, ['duke', 'baron']);
+    extract(s, figure);
+    s.players[1].pile.push(figure);
+    const first = s.nobleDeck[0];
+    playAction(s, 0, giveAction(s, 0, 'appeal'), { player: 1 });
+    assert.deepEqual(s.line.slice(2, 4), [figure, first]);
+    assert.deepEqual(s.players[1].pile, []);
+  }
 });

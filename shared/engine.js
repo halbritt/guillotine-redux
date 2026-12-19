@@ -354,17 +354,24 @@ export function resolveChoice(state, idx, payload = {}) {
   if (!state.pendingChoice) resumePending(state);
 }
 
+// A8. The Judge can prevent the initial play. Once announced, the Spy
+// moves before the effect, changing which targets and distances are legal.
+export function lineAfterSpy(line) {
+  const at = line.findIndex((u) => nobleDef(u).effect === 'spy');
+  if (at < 0 || at === line.length - 1) return line;
+  return [...line.slice(0, at), ...line.slice(at + 1), line[at]];
+}
+
 function spyJump(state) {
-  const at = state.line.findIndex((u) => nobleDef(u).effect === 'spy');
-  if (at >= 0 && at < state.line.length - 1) {
-    const [uid] = state.line.splice(at, 1);
-    state.line.push(uid);
+  const next = lineAfterSpy(state.line);
+  if (next !== state.line) {
+    state.line = next;
     log(state, 'Erik Prince slips offshore to the back of the line.');
   }
 }
 
-function nobleIndex(state, uid) {
-  const at = state.line.indexOf(uid);
+function nobleIndex(line, uid) {
+  const at = line.indexOf(uid);
   if (at < 0) throw new IllegalMove('That figure is not in the line.');
   return at;
 }
@@ -380,6 +387,7 @@ function targetPlayer(state, idx, payload, { notSelf = true } = {}) {
 // cause-naming message (used verbatim as the client failure hint).
 export function checkPlay(state, idx, cardUid, payload = {}) {
   assertTurn(state, idx, 'action');
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new IllegalMove('Choose a valid target.');
   const p = state.players[idx];
   if (!p.hand.includes(cardUid)) throw new IllegalMove('That card is not in your hand.');
   if (state.actionsLeft <= 0) throw new IllegalMove('No Action card this turn — click Collect.');
@@ -389,10 +397,14 @@ export function checkPlay(state, idx, cardUid, payload = {}) {
   if (def.line && state.players.some((pl) => hasFaceup(pl, ['callous']))) {
     throw new IllegalMove('Locked Replies is face-up on the table: while it stands, nobody may play cards that change the line. Non-line cards still work, or click Collect.');
   }
-  const lineLen = state.line.length;
+  const line = lineAfterSpy(state.line);
+  const lineLen = line.length;
+  if (lineLen < 2 && ['rearrange4', 'frontToBack', 'collectExtra', 'shuffleFirst5', 'shuffleLine', 'reverseLine', 'escape'].includes(def.kind)) {
+    throw new IllegalMove(`${def.name} needs at least 2 figures in line. Choose another card or skip.`);
+  }
   switch (def.kind) {
     case 'moveF': case 'moveB': {
-      const at = nobleIndex(state, payload.noble);
+      const at = nobleIndex(line, payload.noble);
       const d = nobleDef(payload.noble);
       if (def.color && d.color !== def.color) throw new IllegalMove(`${def.name} only moves ${def.color} figures; ${d.name} is ${d.color}.`);
       const max = def.kind === 'moveF' ? at : lineLen - 1 - at;
@@ -406,7 +418,7 @@ export function checkPlay(state, idx, cardUid, payload = {}) {
       break;
     }
     case 'toFront': {
-      const at = nobleIndex(state, payload.noble);
+      const at = nobleIndex(line, payload.noble);
       const d = nobleDef(payload.noble);
       if (at === 0) throw new IllegalMove(`${d.name} is already at the front.`);
       if (def.match === 'marie' && d.id !== 'marie') throw new IllegalMove('Let Them Eat Subscriptions only summons Jeff Bezos.');
@@ -415,23 +427,17 @@ export function checkPlay(state, idx, cardUid, payload = {}) {
       break;
     }
     case 'discardNoble': case 'replaceNoble':
-      nobleIndex(state, payload.noble);
+      nobleIndex(line, payload.noble);
       if (def.kind === 'replaceNoble' && !state.nobleDeck.length) throw new IllegalMove('The noble deck is empty.');
       break;
     case 'rearrange4': {
-      const first = state.line.slice(0, Math.min(4, lineLen));
+      const first = line.slice(0, 4);
       if (!Array.isArray(payload.order) || payload.order.length !== first.length ||
-          [...payload.order].sort().join() !== [...first].sort().join()) {
+          !first.every(uid => payload.order.includes(uid))) {
         throw new IllegalMove(`Click the first ${first.length} figures in their new order.`);
       }
       break;
     }
-    case 'frontToBack': case 'collectExtra':
-      if (!lineLen) throw new IllegalMove('The line is empty.');
-      break;
-    case 'escape':
-      if (lineLen < 2) throw new IllegalMove('Emergency Yacht needs at least 2 figures in line.');
-      break;
     case 'afterYou':
       if (!lineLen) throw new IllegalMove('The line is empty.');
       targetPlayer(state, idx, payload);
@@ -443,6 +449,7 @@ export function checkPlay(state, idx, cardUid, payload = {}) {
       if (!state.nobleDeck.length) throw new IllegalMove('The noble deck is empty.');
       break;
     case 'takeDiscard':
+      if (!state.actionDiscard.length) throw new IllegalMove('The Action discard is empty. Choose another card or skip.');
       if (!state.actionDiscard.includes(payload.card)) throw new IllegalMove('Choose a card from the Action discard pile.');
       break;
     case 'missingHeads': case 'missed': {
@@ -468,8 +475,8 @@ export function checkPlay(state, idx, cardUid, payload = {}) {
       break;
     }
     case 'twist': {
-      const t = payload.player;
-      if (!state.players[t] || !state.players[t].faceups.includes(payload.card)) {
+      const t = targetPlayer(state, idx, payload, { notSelf: false });
+      if (!state.players[t].faceups.includes(payload.card)) {
         throw new IllegalMove('Choose a face-up Action card to discard.');
       }
       break;
@@ -481,12 +488,7 @@ export function checkPlay(state, idx, cardUid, payload = {}) {
 }
 
 export function playAction(state, idx, cardUid, payload = {}) {
-  // A8: the Master Spy jumps the moment an Action is played, before it
-  // resolves — so legality is judged on the post-jump line. Judge on a
-  // clone first, so a refusal never mutates the real game.
-  const probe = structuredClone(state);
-  spyJump(probe);
-  const def = checkPlay(probe, idx, cardUid, payload);
+  const def = checkPlay(state, idx, cardUid, payload);
   const me = state.players[idx];
   me.hand.splice(me.hand.indexOf(cardUid), 1);
   state.actionsLeft -= 1;
@@ -616,6 +618,7 @@ export function playAction(state, idx, cardUid, payload = {}) {
         ? tp.lastCollected : tp.pile[tp.pile.length - 1];
       tp.pile = tp.pile.filter((u) => u !== uid);
       state.line.push(uid);
+      enteredLine(state, uid);
       log(state, `${nobleDef(uid).name} wins an appeal and rejoins the back of the line.`);
       state.actionDiscard.push(cardUid);
       break;
@@ -686,13 +689,16 @@ export function viewFor(state, meIdx = null) {
   const view = {
     version: state.version, day: state.day, phase: state.phase,
     current: state.current, you: meIdx, actionsLeft: state.actionsLeft, skipCollect: state.skipCollect,
+    extraCollects: state.extraCollects,
     nobleDeck: state.nobleDeck.length, actionDeck: state.actionDeck.length,
     actionDiscard: state.actionDiscard.map((u) => cardView(u, 'action')),
     line: state.line.map((u) => cardView(u, 'noble')),
+    actionLine: lineAfterSpy(state.line).map((u) => cardView(u, 'noble')),
     winners: state.winners,
     log: state.log.slice(-80),
     players: state.players.map((p, i) => ({
       name: p.name, type: p.type, isYou: i === meIdx,
+      skipAction: p.skipAction,
       handCount: p.hand.length,
       hand: i === meIdx ? p.hand.map((u) => cardView(u, 'action')) : null,
       pile: p.pile.map((u) => cardView(u, 'noble', p.pile)),
