@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from '../server/server.js';
+import { portraits } from '../shared/portraits.js';
 
 let server;
 let base;
@@ -23,6 +24,25 @@ async function post(path, body) {
   return { status: r.status, data: await r.json().catch(() => ({})) };
 }
 
+test('same-origin portrait manifest and real WebPs are served with the correct types', async () => {
+  const manifest = await fetch(base + '/shared/portraits.js');
+  assert.equal(manifest.status, 200);
+  assert.match(manifest.headers.get('content-type'), /javascript/);
+  assert.match(await manifest.text(), /export const portraits/);
+  for (const src of new Set(Object.values(portraits).map(p => p.src))) {
+    const head = await fetch(base + src, { method: 'HEAD' });
+    assert.equal(head.status, 200, src);
+    assert.equal(head.headers.get('content-type'), 'image/webp');
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+  }
+  const image = await fetch(base + portraits.king.src);
+  assert.equal(image.headers.get('content-type'), 'image/webp');
+  assert.equal(Buffer.from(await image.arrayBuffer()).toString('ascii', 8, 12), 'WEBP');
+  const seal = await fetch(base + '/seal.svg');
+  assert.equal(seal.headers.get('content-type'), 'image/svg+xml');
+  await seal.text();
+});
+
 test('health, static, room flow, bot-filled game', async () => {
   const h = await fetch(base + '/healthz');
   assert.equal(await h.text(), 'ok');
@@ -31,7 +51,7 @@ test('health, static, room flow, bot-filled game', async () => {
   assert.equal(idx.status, 200);
   assert.match(await idx.text(), /Guillotine/);
   assert.match(idx.headers.get('content-security-policy'), /script-src 'self'/);
-  assert.match(idx.headers.get('content-security-policy'), /img-src 'self'/);
+  assert.match(idx.headers.get('content-security-policy'), /img-src 'self';/);
   assert.equal(idx.headers.get('x-content-type-options'), 'nosniff');
 
   const app = await fetch(base + '/shared/engine.js');

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, viewFor, scorePlayer, nobleValue, endActionPhase, doCollect, playAction, checkPlay, resolveChoice, IllegalMove, previewCollection } from '../shared/engine.js';
+import { createGame, viewFor, scorePlayer, nobleValue, endActionPhase, doCollect, playAction, checkPlay, resolveChoice, IllegalMove, scorePublicPile, previewCollection } from '../shared/engine.js';
 import { botStep } from '../shared/ai.js';
 import { NOBLES, TOTAL_ACTIONS } from '../shared/cards.js';
 
@@ -588,4 +588,19 @@ test('Mascot goes to a rival, and Lobbying Retreat previews no collection', () =
   assert.equal(scorePlayer(s, 0).total, preview.total);
   playAction(s, 1, giveAction(s, 1, 'lobbying'));
   assert.deepEqual(previewCollection(viewFor(s, 1)).cards, []);
+});
+
+test('public pile previews include both sides of a trade and redirected grey effects', () => {
+  const s = two(10);
+  s.current = 0;
+  s.players[0].pile = ['n:count', 'n:guard'];
+  s.players[1].pile = ['n:countess', 'n:guard2'];
+  const [ada, bo] = viewFor(s, 0).players;
+  assert.equal(scorePublicPile({ ...ada, pile: [ada.pile[0], bo.pile[0]] }), 8);
+  assert.equal(scorePublicPile({ ...bo, pile: [ada.pile[1], bo.pile[1]] }), 4);
+  playAction(s, 0, giveAction(s, 0, 'accounting'), { mine: 'n:guard', theirs: 'n:countess', player: 1 });
+  assert.deepEqual(viewFor(s, 0).players.map(p => p.score), [8, 4]);
+  const grey = [{ uid: 'n:tragic' }, { uid: 'n:clown' }];
+  assert.equal(scorePublicPile({ pile: grey, faceups: [] }), -4);
+  assert.equal(scorePublicPile({ pile: grey, faceups: [{ uid: 'a:numb#0' }] }), 2);
 });

@@ -112,6 +112,12 @@ export function scorePlayer(state, idx) {
   return scorePile(state.players[idx]);
 }
 
+// Score public cards only. Exchange and transfer previews must include
+// changes to the value of figures that stay in either player's pile.
+export function scorePublicPile({ pile, faceups }) {
+  return scorePile({ pile: pile.map(c => c.uid), faceups: faceups.map(c => c.uid) }).total;
+}
+
 function scorePile(p) {
   const rows = [];
   let total = 0;
