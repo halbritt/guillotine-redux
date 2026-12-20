@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#f8efd9">
 <link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=20261220f">
-<link rel="icon" href="/seal.svg?v=20261220f">
+<link rel="stylesheet" href="/style.css?v=20261220g">
+<link rel="icon" href="/seal.svg?v=20261220g">
 </head>
 <body data-screen="home">
 <img class="skyline" src="/paris.webp" width="2172" height="724" alt="">
@@ -199,7 +199,12 @@
       </div>
       <div class="hand-wrap">
         <div class="hand-heading">
-          <h3>Your hand <span id="handCount"></span></h3>
+          <h3>
+            <button id="handIndex" type="button" aria-haspopup="dialog" aria-keyshortcuts="A">
+              Your hand <span id="handCount"></span>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#down"/></svg>
+            </button>
+          </h3>
           <span id="handCue"></span>
           <div class="row-tools" data-row="hand">
             <button class="row-arrow" type="button" data-direction="-1" aria-label="Show earlier tricks"><svg class="icon" aria-hidden="true"><use href="/icons.svg#left"/></svg></button>
@@ -232,6 +237,6 @@
 <div class="toast" id="toast" role="alert" hidden></div>
 <div class="visually-hidden" id="srLive" aria-live="polite"></div>
 
-<script type="module" src="/app.js?v=20261220f"></script>
+<script type="module" src="/app.js?v=20261220g"></script>
 </body>
 </html>

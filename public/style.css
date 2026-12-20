@@ -1010,15 +1010,15 @@ kbd {
 #handCount:empty { display: none; }
 #handCue { margin-left: auto; font-size: .84rem; color: var(--quiet); }
 .hand .card { flex: 1 0 11rem; max-width: 19.6rem; }
+:is(.action-card, .trick-row) { --cat: #125545; }
 .action-card {
-  --cat: #125545;
   border-radius: 10px; padding: .9rem .95rem 1.12rem;
   text-align: left; min-height: 10.2rem; background-color: #fcf3dc;
   outline: 1px solid color-mix(in srgb, var(--cat) 64%, transparent); outline-offset: -5px;
 }
-.action-card[data-symbol="shield"] { --cat: #643d7b; }
-.action-card:is([data-symbol="target"], [data-symbol="sun"]) { --cat: var(--red-edge); }
-.action-card:is([data-symbol="cards"], [data-symbol="repeat"], [data-symbol="shuffle"]) { --cat: #25497a; }
+:is(.action-card, .trick-row)[data-symbol="shield"] { --cat: #643d7b; }
+:is(.action-card, .trick-row):is([data-symbol="target"], [data-symbol="sun"]) { --cat: var(--red-edge); }
+:is(.action-card, .trick-row):is([data-symbol="cards"], [data-symbol="repeat"], [data-symbol="shuffle"]) { --cat: #25497a; }
 .action-card .cat {
   display: flex; align-items: center; gap: .36rem; width: 100%; line-height: 1.14;
   font-size: .68rem; letter-spacing: .09em;
@@ -1047,6 +1047,74 @@ kbd {
 #screen-game .card.selected { outline: 4px solid var(--gold); outline-offset: 0; background-color: #ffebaa; }
 #screen-game .card:focus-visible, #screen-game .card.located:focus { outline: 3px solid white; outline-offset: 2px; box-shadow: 0 0 0 2px #005278; }
 #screen-game .card.lesson-next:focus-visible { outline-color: var(--gold); }
+/* The hand keeps the card order and number shortcuts from the table. */
+#handIndex {
+  display: flex; align-items: center; gap: .44rem; border-radius: 7px;
+  min-height: 44px; white-space: nowrap; padding-right: .22rem;
+}
+#handIndex:hover:enabled { background-color: #0619164a; }
+#handIndex .icon { color: var(--gold); width: 1rem; }
+#handCue .icon { width: 1rem; height: 1rem; display: inline-block; vertical-align: text-bottom; margin-right: .34rem; }
+.modal-card[data-panel="hand"] {
+  display: flex; flex-direction: column; width: min(100%, 36rem);
+  max-height: min(92dvh, 46rem); padding-bottom: .9rem;
+}
+.modal-card[data-panel="hand"]:has(#trickFilters:not([hidden])) {
+  align-self: flex-start; margin-top: clamp(0px, 50dvh - 24rem, 10rem);
+}
+[data-panel="hand"] .modal-top { margin-bottom: .6rem; }
+[data-panel="hand"] #modalBody { display: flex; flex-direction: column; min-height: 0; }
+#handNote { color: var(--muted); font-size: .92rem; }
+#trickFilters { margin-bottom: .56rem; }
+#modalBody #trickIndex {
+  list-style: none; padding: .28rem; margin: -.14rem -.28rem 0; scrollbar-width: thin;
+  scrollbar-color: var(--rim) transparent; overflow: auto; overscroll-behavior: contain;
+  scroll-padding: .38rem;
+}
+#modalBody #trickIndex li { margin: 0; }
+#modalBody #trickIndex li + li { margin-top: .46rem; }
+.trick-row {
+  display: flex; align-items: center; gap: .75rem; width: 100%; padding: .72rem;
+  position: relative; border-radius: .58rem; border: 1px solid var(--cat); border-left-width: .28rem;
+  background: #fffcf2; text-align: left; line-height: 1.29; font-size: .92rem;
+}
+.trick-row.inactive { background: #ede7d7; border: 1px solid #d6ccb2; padding-left: .91rem; }
+button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
+.trick-key {
+  flex: none; width: 1.64rem; height: 1.64rem; border-radius: .28rem; display: grid; place-items: center;
+  font: 800 .9rem var(--sans); color: var(--sheet); background: var(--cat);
+}
+.trick-row.inactive .trick-key { color: var(--muted); background: none; border: 1px solid; }
+.trick-copy strong { display: block; font: 750 1.06rem/1.15 var(--serif); margin-bottom: .24rem; }
+.trick-reason, .trick-chosen {
+  display: flex; align-items: baseline; gap: .36rem; color: var(--red-edge);
+  font: 720 .83rem/1.32 var(--sans); margin-top: .4rem;
+}
+.trick-chosen { color: var(--green); }
+.trick-reason .icon { width: .87rem; height: .87rem; transform: translateY(.09rem); }
+.trick-kind { flex: none; margin-left: auto; color: var(--cat); align-self: center; }
+.trick-kind .icon { width: 1.42rem; height: 1.42rem; }
+@media (max-width: 560px) {
+  #handIndex { gap: .26rem; }
+  .trick-row { padding: .64rem .48rem; gap: .53rem; font-size: .89rem; }
+  .trick-row.inactive { padding-left: .66rem; }
+  .trick-copy strong { font-size: 1rem; }
+  .trick-key { width: 1.38rem; height: 1.38rem; }
+  .trick-kind .icon { width: 1.14rem; height: 1.14rem; }
+}
+@media (max-width: 360px) {
+  #handIndex { padding: 0; gap: .24rem; }
+  .hand-heading h3:has(#handIndex) { font-size: 1rem; }
+  #handCue .icon { display: none; }
+  .trick-kind { display: none; }
+}
+@media (max-height: 420px) {
+  .modal-card[data-panel="hand"], [data-panel="hand"] #modalBody { display: block; }
+  .modal-card[data-panel="hand"] { max-height: 100%; }
+  [data-panel="hand"] .modal-top { padding-block: .32rem; }
+  #modalBody #trickIndex { overflow: visible; }
+}
+
 .side { gap: .65rem; margin-block: .66rem 0; border-top: var(--hairline); padding-top: .43rem; }
 .side .nav-btn { font-size: .87rem; padding-inline: .35rem; color: var(--cream); flex: none; }
 .side .icon { width: 1.16rem; }

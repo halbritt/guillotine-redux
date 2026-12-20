@@ -47,6 +47,41 @@ try {
       await loc('#hand .card').waitFor();
     }
 
+    await start(72);
+    const names = () => page.locator('#hand .cname').allTextContents();
+    const dealt = await names();
+    assert.deepEqual(await page.locator('#hand .locked').allTextContents(), ['No rival pile', 'Discard empty']);
+    await click('#handIndex');
+    assert.deepEqual(await page.locator('#trickIndex strong').allTextContents(), dealt);
+    assert.match(await loc('#trickIndex').innerText(), /No rival has a figure.*discard is empty/is);
+    assert.equal(await page.locator('#trickIndex button').count(), 3);
+    const filter = '#trickFilters [data-show="playable"]';
+    const top = (await loc(filter).boundingBox()).y;
+    await click(filter);
+    assert.equal((await loc(filter).boundingBox()).y, top);
+    assert.deepEqual(await page.locator('#trickIndex .trick-key').allTextContents(), ['3', '4', '5']);
+    await loc('#trickIndex button').focus();
+    await key('End');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.pick), 'a:crash#0');
+    await key('ArrowUp');
+    await key('Enter');
+    assert.equal(await loc('#hand .selected').getAttribute('data-card'), 'a:ipo#0');
+    assert.equal(await page.locator('#confirmMove').count(), 0);
+    await key('a');
+    assert.equal(await loc('#trickIndex [aria-current]').getAttribute('data-pick'), 'a:ipo#0');
+    await cancel();
+    assert.equal(await loc('#hand .selected').getAttribute('data-card'), 'a:ipo#0');
+    await key('a');
+    await click('#trickIndex [data-pick="a:embargoed#0"]');
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('target-player')), true);
+    await key('Enter');
+    await key('a');
+    assert.equal(await page.locator('#trickIndex').count(), 0);
+    await cancel();
+    await cancel();
+    assert.deepEqual(await names(), dealt);
+    assert.equal(await page.locator('#hand .selected').count(), 0);
+
     await start(10);
     await key('1');
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains('target-player')), true);
@@ -87,7 +122,9 @@ try {
       [215573, 'subscriptions', /Erik Prince.*Jeff Bezos.*already at the front/],
     ]) {
       await start(seed);
-      await click(`#hand [data-card="a:${action}#0"]`);
+      const card = `#hand [data-card="a:${action}#0"]`;
+      assert.match(await loc(card).getAttribute('aria-description'), reason);
+      await click(card);
       const hint = await loc('#toast').textContent();
       assert.match(hint, reason);
       if (seed !== 215573) assert.doesNotMatch(hint, /Spy|Erik Prince/);
@@ -242,6 +279,13 @@ try {
     await key('Enter');
     await consequence(/Discard .* from your hand/);
     await cancel();
+    await key('a');
+    assert.match(await loc('#handNote').textContent(), /discard/);
+    assert.equal(await page.locator('#trickIndex [data-pick]').count(), 5);
+    assert.equal(await loc('#trickFilters').isVisible(), false);
+    await click('#trickIndex button');
+    await consequence(/Discard .* from your hand/);
+    await cancel();
     assert.equal(await page.locator('#hand .card').count(), 5);
     await key('Enter');
     await confirm();
@@ -278,6 +322,7 @@ try {
     await reveal();
     await click('#hand [data-card="a:algorithm#0"]');
     assert.match(await loc('#toast').textContent(), /Locked Replies/);
+    assert.equal(await loc('#hand [data-card="a:algorithm#0"] .locked').textContent(), 'Locked Replies');
     assert.equal(await page.locator('#confirmMove').count(), 0);
     assert.deepEqual(errors, []);
     console.log(width, 'hands, set prices, day-end warning, gift chains, private choices, lock and keyboard passed');

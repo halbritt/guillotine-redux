@@ -147,6 +147,11 @@ try {
     // This deal opens with a day-ending figure. Both clients see the
     // real transition. A later rejoin must not replay it for the new turn.
     await deal(64);
+    // Another player's move refreshes the hand list without exposing their cards.
+    await press(guest.locator('#handIndex'));
+    const guestNames = await guest.locator('#hand .cname').allTextContents();
+    assert.deepEqual(await guest.locator('#trickIndex strong').allTextContents(), guestNames);
+    assert.equal(await guest.locator('#trickIndex button').count(), 0);
     await press(host.locator('#controls .primary'));
     await confirm(host);
     for (const p of [host, guest]) {
@@ -154,6 +159,7 @@ try {
       assert.match(await p.locator('#modalBody').innerText(), /Guest.*Day 2/);
       await press(p.locator('#modalClose'));
     }
+    assert.equal(await guest.locator('#trickIndex').count(), 0);
     await press(host.locator('[data-seat="1"] .scoreBtn'));
     await host.locator('.empty-pile').waitFor();
     await press(guest.locator('#controls .primary'));
@@ -222,6 +228,17 @@ try {
     assert.match(await guest.locator('#toast').textContent(), /Host's turn/);
     await press(host.locator('#hand [data-card="a:jet#0"]'));
     assert.match(await host.locator('#toast').textContent(), /spent.*Depose/);
+    // The hand is private, but must respond to a turn arriving remotely.
+    await press(guest.locator('#handIndex'));
+    assert.equal(await guest.locator('#trickIndex button').count(), 0);
+    await press(host.locator('#controls .primary'));
+    await confirm(host);
+    await guest.locator('#handNote', { hasText: /trick|Locked Replies/i }).waitFor();
+    const targets = await guest.locator('#hand .targetable').evaluateAll(els => els.map(el => el.dataset.card));
+    assert.ok(targets.length);
+    assert.deepEqual(await guest.locator('#trickIndex button').evaluateAll(els => els.map(el => el.dataset.pick)), targets);
+    assert.match(await guest.locator('#modalBody').innerText(), /Locked Replies/);
+    await press(guest.locator('#modalClose'));
     await guest.close();
 
     // Simulate an expired room on the local origin without advancing

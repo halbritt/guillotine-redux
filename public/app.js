@@ -1,17 +1,18 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220f';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220f';
-import { botStep } from '/shared/ai.js?v=20261220f';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220f';
+import { createTutorial } from '/shared/tutorial.js?v=20261220g';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220g';
+import { botStep } from '/shared/ai.js?v=20261220g';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220g';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220f';
-import { createTooltips } from './tooltips.js?v=20261220f';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220f';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220f';
-import { openGuide } from './guide.js?v=20261220f';
-import { eventText, logPanel, renderLog } from './log.js?v=20261220f';
-import { createSeatBar, playerName } from './players.js?v=20261220f';
-import { setupGallery } from './gallery.js?v=20261220f';
+import { createSounds, turnSounds } from './sounds.js?v=20261220g';
+import { createTooltips } from './tooltips.js?v=20261220g';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220g';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220g';
+import { openGuide } from './guide.js?v=20261220g';
+import { eventText, logPanel, renderLog } from './log.js?v=20261220g';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220g';
+import { createSeatBar, playerName } from './players.js?v=20261220g';
+import { setupGallery } from './gallery.js?v=20261220g';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -314,6 +315,8 @@ function onView(v, baseline = false) {
     $('#continueDay').onclick = closeModal;
   } else if ($('#scoreContents')) {
     renderScore(Number($('#scoreContents').dataset.player));
+  } else if ($('#trickIndex')) {
+    refreshHandList();
   } else if ($('#figureIndex')) {
     renderLineIndex();
   } else if ($('.proceedings')) {
@@ -323,41 +326,13 @@ function onView(v, baseline = false) {
 
 const myTurn = () => view && view.phase !== 'gameover' && view.you !== null && view.current === view.you && !view.pendingChoice;
 
-const NEED_NOBLE = ['moveF', 'moveB', 'toFront', 'discardNoble', 'replaceNoble'];
+const nobleLegal = figure => figureLegal(view, figure, sel?.card, tutorial);
 
-// Mirror of engine legality so only real targets glow (engine still judges).
-function matchesFigure(card, figure) {
-  if (card.match === 'marie') return figure.uid === 'n:marie';
-  if (card.match === 'blue') return figure.color === 'blue';
-  if (card.match === 'guard') return NOBLE_BY_ID[figure.uid.slice(2)].pts === 'guards';
-  return !card.color || card.color === figure.color;
-}
-
-function nobleLegal(c, card = sel?.card) {
-  if (!card) return false;
-  if (tutorial && view.day === 1 && !view.players[0].pile.length && c.uid !== 'n:duke') return false;
-  const at = actionLine().findIndex((x) => x.uid === c.uid);
-  if (at < 0 || !matchesFigure(card, c)) return false;
-  if (card.effect === 'moveF' || card.effect === 'moveB') {
-    const max = card.effect === 'moveF' ? at : actionLine().length - 1 - at;
-    return card.mode === 'exact' ? max >= card.dist : max >= 1;
-  }
-  return card.effect !== 'toFront' || at > 0;
-}
-function playerLegal(i, effect = sel?.effect) {
-  const p = view.players[i];
-  if (effect === 'callous') return true; // may sit in front of anyone, including you
-  if (i === view.you) return false;
-  if (effect === 'missingHeads' || effect === 'missed') return p.pile.length > 0;
-  if (effect === 'peekDiscard') return p.handCount > 0;
-  return true;
-}
-
-function cardEl(c, { mini = false, targetable = false, selected = false, unplayable = false, onClick = null, onInspect = inspect, showTip = true } = {}) {
+function cardEl(c, { mini = false, targetable = false, selected = false, block = null, muted = false, onClick = null, onInspect = inspect, showTip = true } = {}) {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = 'card' + (mini ? ' mini' : '') + (targetable ? ' targetable' : '')
-    + (selected ? ' selected' : '') + (unplayable ? ' unplayable' : '');
+    + (selected ? ' selected' : '') + (block ? ' unplayable' : '');
   if (c.kind === 'noble') {
     const cat = CATEGORIES[c.color];
     el.classList.add('c-' + c.color);
@@ -397,8 +372,9 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
     el.dataset.symbol = symbol;
     el.innerHTML = `<span class="cat">${icon(symbol)}${label}</span>
       <span class="cname">${esc(c.name)}</span><span class="fx">${esc(c.text)}</span>
-      ${unplayable ? `<span class="locked">${icon('lock')}Unavailable</span>` : ''}`;
-    el.setAttribute('aria-label', `Action card ${c.name}: ${c.text}${unplayable ? ' Unavailable.' : ''}`);
+      ${block && !muted ? `<span class="locked">${icon('lock')}${esc(block.label)}</span>` : ''}`;
+    if (block) el.setAttribute('aria-description', block.reason);
+    el.setAttribute('aria-label', `Action card ${c.name}: ${c.text}${block ? ' Unavailable.' : ''}`);
   }
   if (onClick && showTip) tips.bind(el, () => cardTip(c, el));
   el.addEventListener('contextmenu', e => {
@@ -425,7 +401,11 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
   for (const event of ['pointerup', 'pointercancel', 'pointerleave']) {
     el.addEventListener(event, () => { clearTimeout(hold); });
   }
-  if (onClick) el.addEventListener('click', () => { if (!held && !confirmation && !el.closest('[inert]')) onClick(el); });
+  if (onClick) el.addEventListener('click', e => {
+    // A long press suppresses its own pointer click. A later key or list
+    // selection must still work without requiring a second pointer press.
+    if ((!held || !e.detail) && !confirmation && !el.closest('[inert]')) onClick(el);
+  });
   return el;
 }
 
@@ -577,7 +557,7 @@ function render() {
   bar.innerHTML = '';
   v.players.forEach((p, i) => {
     const chip = document.createElement('div');
-    const canTarget = sel && NEED_PLAYER.includes(sel.effect) && playerLegal(i)
+    const canTarget = sel && NEED_PLAYER.includes(sel.effect) && playerLegal(v, i, sel.effect)
       || v.pendingChoice?.yours && v.pendingChoice.type === 'clown' && i !== v.you;
     chip.dataset.seat = i;
     chip.className = 'player-chip' + (i === v.current ? ' active' : '') + (p.isYou ? ' you' : '') + (canTarget ? ' targetable' : '');
@@ -752,59 +732,6 @@ function render() {
   }
 }
 
-function unavailable(c) {
-  const line = actionLine();
-  if (line.length < 2 && ['rearrange4', 'frontToBack', 'collectExtra', 'shuffleFirst5', 'shuffleLine', 'reverseLine', 'escape'].includes(c.effect)) {
-    return 'It needs at least two figures in the line.';
-  }
-  if (['replaceNoble', 'peekAdd', 'addNobles'].includes(c.effect) && !view.nobleDeck) return 'The figure deck is empty.';
-  if (NEED_NOBLE.includes(c.effect) && !line.some(n => nobleLegal(n, c))) {
-    if (!line.length) return 'The line is empty.';
-    const target = line.find(figure => matchesFigure(c, figure));
-    if (!target) {
-      if (c.match === 'marie') return 'Jeff Bezos is not in the line.';
-      if (c.match === 'guard') return 'There is no Private Security in the line.';
-      const color = c.color || c.match;
-      return `There is no ${color} (${CATEGORIES[color].label}) figure in the line.`;
-    }
-    const spy = spyMoves() ? 'Erik Prince slips to the back first. ' : '';
-    if (c.mode === 'exact') return `${spy}No figure can move exactly ${c.dist} ${c.dist === 1 ? 'place' : 'places'}.`;
-    return `${spy}${target.name} is already at the ${c.effect === 'moveB' ? 'back' : 'front'}.`;
-  }
-  if (NEED_PLAYER.includes(c.effect) && !view.players.some((_, i) => playerLegal(i, c.effect))) return 'No rival has a card you can target.';
-  if (c.effect === 'twist' && !view.players.some(p => p.faceups.length)) return 'There are no face-up effects to remove.';
-  if (c.effect === 'clerical' && (!view.players[view.you].pile.length || !view.players.some(p => !p.isYou && p.pile.length))) {
-    return 'You and a rival each need a figure in your piles.';
-  }
-  if (c.effect === 'takeDiscard' && !view.actionDiscard.length) return 'The Action discard is empty.';
-  return '';
-}
-
-// Previews and clicks share one ruling. Evaluating a card must never
-// select it, spend it or change which targets are highlighted.
-function handBlock(c, v) {
-  const front = v.line[0];
-  if (v.phase === 'gameover') return 'The game is over.';
-  if (v.pendingChoice) return v.pendingChoice.yours
-    ? 'Finish your open decision before choosing a trick.'
-    : 'Waiting for another player to finish a decision.';
-  if (v.current !== v.you) return `It is ${v.players[v.current].name}'s turn. You will be prompted when it is yours — the log has the play-by-play.`;
-  if (v.phase === 'collect') return v.skipCollect || !front
-    ? 'Your trick step is spent. Choose End turn to draw.'
-    : 'Your trick step is spent. Choose Depose to take the front figure.';
-  if (v.actionsLeft <= 0) return 'Embargoed this turn. Choose Depose to take the front figure.';
-  if (front?.uid.startsWith('n:judge')) return `${front.name} (Unpopular Judge) is at the front — no Action cards may be played. Choose Depose instead.`;
-  if (c.line && v.players.some(p => p.faceups.some(f => f.effect === 'callous'))) {
-    return 'Locked Replies blocks tricks that change the line. Choose another card or Skip Action.';
-  }
-  if (tutorial && v.day === 1) {
-    if (v.players[0].pile.length) return 'Choose Skip Action (S) to keep your hand for later.';
-    if (c.uid !== 'a:posted#0') return 'Choose Posted Through It (2) to bring Larry Ellison forward.';
-  }
-  const reason = unavailable(c);
-  return reason ? `${c.name}. ${reason} Choose another trick or Skip Action.` : '';
-}
-
 // Scroll only this row. Scrolling the document on a deal or handoff
 // would push the front figure off the screen.
 function revealInRow(row, card) {
@@ -822,22 +749,21 @@ function renderHand(v) {
   const mine = v.players[v.you];
   $('#handCount').textContent = mine?.hand?.length ?? '';
   $('#handCue').textContent = '';
+  $('#handIndex').disabled = !mine?.hand?.length;
   if (!mine || !mine.hand) {
     hand.innerHTML = '<span class="hand-empty">Hands are private.</span>';
     return;
   }
-  let number = 0;
-  const discarding = v.pendingChoice?.yours && v.pendingChoice.type === 'discardAction';
-  for (const c of mine.hand) {
-    const block = discarding ? '' : handBlock(c, v);
+  const { cards, hold, discarding, available } = handFor(v, tutorial);
+  for (const { card: c, block, position } of cards) {
     const button = cardEl(c, {
       targetable: !block,
       selected: sel?.uid === c.uid,
-      unplayable: !!block,
+      block, muted: !!hold,
       onClick: el => {
         if (discarding) { choose({ card: c.uid }, `Discard ${c.name} from your hand?`); return; }
         if (v.phase === 'gameover') { inspect(c, el); return; }
-        if (block) { fail(block); return; }
+        if (block) { fail(block.reason); return; }
         if (sel?.uid === c.uid) { cancelSelection(); return; }
         sounds.play('pick');
         sel = { uid: c.uid, effect: c.effect, card: c };
@@ -849,14 +775,15 @@ function renderHand(v) {
         focusTarget();
       },
     });
-    if (++number <= 9) button.querySelector('.cat').dataset.position = number;
+    if (position <= 9) button.querySelector('.cat').dataset.position = position;
     hand.append(button);
   }
   if (!mine.hand.length) hand.innerHTML = '<span class="hand-empty">No tricks left — the line decides.</span>';
-  else if (myTurn() && !sel && v.phase === 'action') {
-    const count = hand.querySelectorAll('.targetable').length;
-    const shortcut = count ? '<span> · Press 1–9 to select</span>' : '';
-    $('#handCue').innerHTML = `${count} playable${shortcut}`;
+  else if (hold) $('#handCue').innerHTML = icon('lock') + esc(hold.label);
+  else if (discarding) $('#handCue').textContent = 'Discard 1';
+  else {
+    const shortcut = available ? '<span> · Press 1–9 to select</span>' : '';
+    $('#handCue').innerHTML = `${available} playable${shortcut}`;
   }
 }
 
@@ -958,7 +885,7 @@ function cardTip(c, el) {
   if (el.closest('#choice')) detail = 'Choose this card to remove it from the rival’s hand.';
   else if (view.pendingChoice?.yours && view.pendingChoice.type === 'discardAction') detail = 'Choose this card to discard it.';
   else if (sel?.uid === c.uid) detail = 'Selected. Choose it again to cancel.';
-  else detail = handBlock(c, view) || (NEED_NOBLE.includes(c.effect) ? 'Choose a highlighted figure in the line.'
+  else detail = handFor(view, tutorial).cards.find(item => item.card.uid === c.uid)?.block?.reason || (NEED_NOBLE.includes(c.effect) ? 'Choose a highlighted figure in the line.'
     : NEED_PLAYER.includes(c.effect) ? 'Choose a highlighted player.'
     : 'Select to review this trick before playing.');
   return { label: c.persistent ? 'Action · stays face-up' : 'Action · discard after use', title: c.name, text: c.text, detail };
@@ -1059,12 +986,8 @@ function playSel(payload) {
   } else if (card.effect === 'frontToBack') consequence = `Move ${line[0].name} to the back. ${line[1].name} moves to the front.`;
   else if (card.effect === 'reverseLine') consequence = `Reverse the line. ${line.at(-1).name} moves to the front.`;
   else if (card.effect === 'peekAdd') consequence = 'Look at up to three arrivals. Keep one in line and discard the others.';
-  if (spyMoves()) consequence = 'Erik Prince slips to the back first. ' + consequence;
+  if (spyMoves(view)) consequence = 'Erik Prince slips to the back first. ' + consequence;
   confirmMove(`Play ${card.name}? ${consequence}`, () => takeMove({ type: 'play', cardUid: uid, payload }));
-}
-
-function spyMoves() {
-  return actionLine().some((c, i) => c.uid !== view.line[i].uid);
 }
 
 function choose(payload, description) {
@@ -1192,7 +1115,7 @@ function offerCollect() {
 function renderControls(v) {
   const box = $('#controls');
   for (const id of ['choice', 'hand', 'seatNav', 'players', 'line']) $('#' + id).inert = !!confirmation;
-  for (const el of document.querySelectorAll('.row-tools, #frontBtn, #lineIndex')) el.inert = !!confirmation;
+  for (const el of document.querySelectorAll('.row-tools, #frontBtn, #lineIndex, #handIndex')) el.inert = !!confirmation;
   box.innerHTML = '';
   if (confirmation) {
     box.append(Object.assign(document.createElement('p'), { id: 'consequence', textContent: confirmation.description }));
@@ -1320,7 +1243,7 @@ function renderHints(v) {
     else if (sel.effect === 'clerical') main = sel.mine ? 'Pick a rival’s figure to receive.' : 'Pick a figure from your own pile to trade.';
     else if (sel.effect === 'takeDiscard') main = 'Pick a discarded Action card.';
     else main = `${c.name} · Choose Play to review.`;
-    extra = (spyMoves() ? 'Preview after Erik Prince slips to the back. ' : '') + c.text;
+    extra = (spyMoves(view) ? 'Preview after Erik Prince slips to the back. ' : '') + c.text;
   } else if (v.current !== v.you) main = `${current}’s turn`;
   else if (v.phase === 'action' && v.actionsLeft <= 0) main = 'Embargoed. Skip the Action step and depose.';
   else if (v.phase === 'action' && front?.uid.startsWith('n:judge')) main = 'Unpopular Judge blocks the Action step. Depose the Judge.';
@@ -1653,19 +1576,55 @@ function renderLineIndex() {
   }
 }
 
+function browseList(e) {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const buttons = [...e.currentTarget.querySelectorAll('button')];
+  const i = buttons.indexOf(e.target);
+  if (!buttons.length) return;
+  const destination = { ArrowDown: i + 1, ArrowUp: i < 0 ? buttons.length - 1 : i - 1, Home: 0, End: buttons.length - 1 }[e.key];
+  if (destination === undefined) return;
+  e.preventDefault();
+  focusElement(buttons[destination]);
+}
+
+function refreshHandList() {
+  renderHandList(handFor(view, tutorial), sel?.uid, focusElement);
+}
+
+function openHandList() {
+  if (!view?.players[view.you]?.hand?.length || confirmation) return;
+  openModal(handPanel, 'Your hand', 'hand');
+  refreshHandList();
+  const list = $('#trickIndex');
+  list.onkeydown = browseList;
+  $('#trickFilters').onclick = e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    $('#trickFilters [data-show="playable"]').setAttribute('aria-pressed', String(button.dataset.show === 'playable'));
+    list.scrollTop = 0;
+    refreshHandList();
+  };
+  list.onclick = e => {
+    const button = e.target.closest('[data-pick]');
+    if (!button) return;
+    const card = [...$('#hand').children].find(el => el.dataset.card === button.dataset.pick);
+    if (!card?.classList.contains('targetable')) return;
+    closeModal();
+    focusElement(card);
+    if (card.classList.contains('selected')) focusTarget();
+    else card.click();
+  };
+}
+$('#handIndex').onclick = openHandList;
+tips.bind($('#handIndex'), {
+  title: 'See your whole hand', text: 'Check what you can play and why a trick is blocked.', detail: 'A · Action cards',
+});
+
 function openLineIndex() {
   if (!view?.line.length || confirmation) return;
   openModal(`<p id="indexNote"></p><ol id="figureIndex" aria-label="Front to back"></ol>`, 'Line · front first', 'line');
   renderLineIndex();
-  $('#figureIndex').onkeydown = e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const buttons = [...e.currentTarget.querySelectorAll('button')];
-    const i = buttons.indexOf(e.target);
-    const destination = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: buttons.length - 1 }[e.key];
-    if (destination === undefined) return;
-    e.preventDefault();
-    focusElement(buttons[destination]);
-  };
+  $('#figureIndex').onkeydown = browseList;
   $('#figureIndex').onclick = e => {
     const button = e.target.closest('[data-jump]');
     if (!button) return;
@@ -2076,6 +2035,7 @@ document.addEventListener('keydown', (e) => {
     $('#botNext').click();
     return;
   }
+  if (key === 'a') { e.preventDefault(); openHandList(); return; }
   if (key === 'q') { e.preventDefault(); openLineIndex(); return; }
   if (/^[1-9]$/.test(key)) {
     const selected = $('#hand').querySelectorAll('button')[Number(key) - 1];

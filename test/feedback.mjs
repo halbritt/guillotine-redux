@@ -204,6 +204,14 @@ async function touch() {
   await tap('#effects');
   await shot(p, 'feedback-touch-settings');
   await tap('#modalClose');
+  await longPress(p, '#hand .lesson-next');
+  await p.getByRole('dialog', { name: 'Posted Through It' }).waitFor();
+  await tap('#modalClose');
+  assert.equal(await p.locator('#hand .selected').count(), 0);
+  await tap('#handIndex');
+  await tap('#trickIndex button');
+  assert.equal(await p.locator('#hand .selected').count(), 1);
+  await p.keyboard.press('Escape');
   await tap('#hand .lesson-next');
   await longPress(p, '#line .lesson-next');
   assert.match(await p.locator('#modalBody').innerText(), /Position 3 → 1/);

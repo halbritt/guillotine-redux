@@ -70,7 +70,7 @@ try {
     await page.locator('#showcase .portrait').first().waitFor();
     const version = new URL(await page.locator('script[type=module]').getAttribute('src'), url).search;
     assert.match(version, /^\?v=[a-z0-9-]+$/);
-    const expected = ['/app.js', '/style.css', '/gallery.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
+    const expected = ['/app.js', '/style.css', '/gallery.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
       '/shared/cards.js', '/shared/tutorial.js'].map(path => path + version);
     expected.push('/shared/portraits.js');
     assert.deepEqual(modules.sort(), expected.sort(), 'all transitive imports must bypass legacy browser caches');
@@ -193,6 +193,16 @@ try {
     assert.equal(await page.locator('#log li').count(), 0);
     assert.equal(await page.locator('#modalTitle').textContent(), '');
     assert.equal(await page.locator('#modalBody').textContent(), '');
+    await click(page.locator('#revealSeat'));
+    await page.waitForTimeout(610);
+    await page.keyboard.press('a');
+    await page.locator('#trickIndex li').first().waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.locator('#revealSeat').waitFor();
+    assert.equal(await page.locator('#trickIndex, #hand .card, #seatNav button').count(), 0);
+    assert.equal(await page.locator('#modalBody').textContent(), '');
+    await page.keyboard.press('a');
+    assert.equal(await page.getByRole('dialog').count(), 0);
     await click(page.locator('#revealSeat'));
     await page.waitForTimeout(610);
     const seatLabel = await page.locator('.player-chip.you .p-name').textContent();
