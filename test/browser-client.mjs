@@ -70,7 +70,7 @@ try {
     await page.locator('#showcase .portrait').first().waitFor();
     const version = new URL(await page.locator('script[type=module]').getAttribute('src'), url).search;
     assert.match(version, /^\?v=[a-z0-9-]+$/);
-    const expected = ['/app.js', '/style.css', '/gallery.js', '/ui.js', '/scores.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
+    const expected = ['/app.js', '/style.css', '/gallery.js', '/ui.js', '/scores.js', '/guide.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
       '/shared/cards.js', '/shared/tutorial.js'].map(path => path + version);
     expected.push('/shared/portraits.js');
     assert.deepEqual(modules.sort(), expected.sort(), 'all transitive imports must bypass legacy browser caches');
@@ -120,6 +120,12 @@ try {
     if (width === 1280) await page.keyboard.press('2');
     else await click(page.locator('#hand [data-card="a:posted#0"]'));
     await suggested('#line [data-card="n:duke"]');
+    await page.keyboard.press('/');
+    await page.fill('#guideSearch', 'posted');
+    assert.match(await page.innerText('#guideList'), /Posted Through It/);
+    await page.keyboard.press('Escape');
+    await suggested('#line [data-card="n:duke"]');
+    assert.equal(await page.locator('#confirmMove').count(), 0);
     await click(page.locator('#line [data-card="n:regent"]'));
     assert.equal(await page.locator('#confirmMove').count(), 0);
     await click(page.locator('#line [data-card="n:duke"]'));

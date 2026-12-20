@@ -445,6 +445,143 @@ body:has(.modal:not([hidden])) { overflow: hidden; }
 .preferences .note { color: var(--muted); font-size: .9rem; }
 .leave-options { display: flex; margin-top: 1.2rem; gap: .7rem; justify-content: end; }
 
+/* Help keeps the same place on the page when a search narrows to one card. */
+.modal-card[data-panel="guide"] {
+  display: flex; flex-direction: column; width: min(100%, 40rem);
+  height: min(92dvh, 46rem); padding-bottom: 1.1rem;
+}
+[data-panel="guide"] .modal-top { flex: none; margin-bottom: 0; border: none; }
+[data-panel="guide"] #modalBody, #guidePane[data-topic="Cards"] {
+  display: flex; flex-direction: column; min-height: 0; flex: 1;
+}
+.guide-nav, #securityCount {
+  display: flex; gap: .25rem; padding: .2rem; background: #ebdfc5; border-radius: .65rem;
+}
+.guide-nav button, #securityCount button {
+  min-height: 44px; padding: .2rem; flex: 1; text-align: center;
+  font-weight: 800; font-size: .92rem; border-radius: .48rem;
+}
+:is(.guide-nav, #securityCount) button:hover { background: var(--sheet); }
+:is(.guide-nav, #securityCount) button[aria-pressed="true"] {
+  color: white; background: var(--green); box-shadow: 0 2px 0 var(--ink);
+}
+#guidePane, #modalBody #guideList {
+  overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rim) transparent;
+  padding: .36rem; margin: .62rem -.36rem 0; scroll-padding: .36rem;
+}
+#guidePane { font-size: .96rem; }
+.guide-goal {
+  display: flex; align-items: center; padding: .95rem 1.12rem; gap: .8rem;
+  background: var(--green); color: var(--sheet); border-radius: 9px;
+}
+.guide-goal .icon { width: 2.05rem; height: 2.05rem; color: var(--gold); }
+.guide-goal strong, .guide-steps strong, .guide-pair strong, #guideList strong {
+  display: block; font: 740 1.13rem/1.2 var(--serif); letter-spacing: -.02em; margin-bottom: .2rem;
+}
+.guide-goal span { display: block; font-size: .88rem; }
+#modalBody .guide-steps { list-style: none; padding: 0; margin: 1.25rem 0 .45rem; }
+#modalBody .guide-steps li {
+  position: relative; padding-left: 2.6rem; margin-bottom: 1rem; counter-increment: step;
+}
+#modalBody .guide-steps li:last-child { margin-bottom: .76rem; }
+.guide-steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; display: grid;
+  place-items: center; background: var(--red); color: white; border-radius: 50%;
+  font: 750 1.1rem/1 var(--serif); width: 1.85rem; height: 1.85rem;
+}
+.guide-line { display: flex; align-items: center; gap: .45rem; margin-top: .62rem; }
+#guidePane img { border: 1px solid var(--rim); border-radius: 50%; flex: none; }
+.guide-line img:last-of-type { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--green); }
+.guide-line span {
+  display: inline-flex; gap: .2rem; align-items: center; color: var(--green);
+  font-size: .8rem; text-transform: uppercase; font-weight: 850; letter-spacing: .065em;
+}
+#guidePane .breakdown { border-top: var(--line); }
+#seeBlocked { color: var(--red); margin-bottom: .6rem; }
+.guide-foot { display: flex; gap: .7rem; margin-top: 1rem; padding-bottom: .3rem; }
+.guide-foot .btn { flex: 1; }
+.guide-key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .46rem .5rem; margin: .78rem 0; }
+.guide-key span { display: flex; gap: .26rem; align-items: center; font-weight: 750; font-size: .86rem; }
+.guide-pair { display: flex; align-items: center; gap: 1rem; margin: 1.3rem 0; }
+.guide-pair > :first-child { flex: none; }
+.guide-pair img + img { margin-top: -1.2rem; }
+.guide-pair .glyph { display: inline-block; vertical-align: bottom; }
+.guide-example { padding: 1rem; background: var(--paper); border: var(--line); border-radius: .68rem; }
+.guide-example .guide-pair { margin: 0 0 .75rem; }
+#securityCount { background: transparent; padding: 0; gap: .5rem; }
+#securityCount button { border: var(--line); font-size: 1rem; }
+#securityTotal { display: block; text-align: center; color: var(--green); margin-top: .82rem; font: 740 1.3rem/1.2 var(--serif); }
+.guide-keys { margin: 1rem 0; }
+.guide-keys div { display: flex; border-top: 1px dotted var(--rim); padding-block: .6rem; align-items: baseline; }
+.guide-keys dt { min-width: 5rem; }
+.guide-keys kbd { background: var(--paper); border: var(--line); border-radius: 4px; padding: .12rem .4rem; font: 750 .86rem var(--mono); }
+.guide-search, .guide-results { display: flex; gap: .5rem; align-items: center; }
+.guide-search label { position: relative; flex: 1; min-width: 0; }
+.guide-search .icon { position: absolute; top: 50%; transform: translateY(-50%); left: .67rem; color: var(--muted); }
+.guide-search #guideSearch { width: 100%; padding-left: 2.44rem; }
+.guide-search select { padding-inline: .48rem; }
+.guide-results { justify-content: space-between; font-size: .91rem; color: var(--muted); min-height: 44px; }
+#guideClear { color: var(--red); font-size: .88rem; }
+#modalBody #guideList {
+  list-style: none; margin-top: 0; padding-block: 0; border-top: var(--line);
+}
+#modalBody #guideList li {
+  display: flex; align-items: flex-start; gap: .85rem; padding: .85rem 0; margin: 0;
+  font-size: .93rem; line-height: 1.38;
+}
+#guideList li + li { border-top: 1px dotted var(--rim); }
+#modalBody #guideEmpty {
+  text-align: center; color: var(--muted); margin: 1.4rem auto;
+  max-width: 19rem; font-size: .95rem; text-wrap: balance;
+}
+#guideEmpty .icon { color: var(--green); margin: 0 auto .75rem; width: 2rem; height: 2rem; }
+.guide-meta {
+  display: flex; gap: .18rem; align-items: center; margin-bottom: .28rem;
+  font-size: .82rem; font-weight: 660; color: var(--cat, var(--green));
+}
+.guide-meta .glyph { width: 1.05rem; height: 1.05rem; }
+.guide-symbol {
+  width: 52px; height: 52px; flex: none; display: grid; place-items: center;
+  color: var(--green); background-color: #e4e9d8; border-radius: 50%;
+}
+.guide-symbol .icon { width: 1.62rem; height: 1.62rem; }
+.guide-value {
+  margin-left: auto; background: var(--tint); color: var(--cat); padding: .24rem .5rem;
+  border-radius: 6px; font-weight: 820; font-size: .88rem; flex: none;
+}
+@media (max-width: 589px) {
+  .modal-card[data-panel="guide"] { height: min(92dvh, 49rem); }
+  .guide-search { flex-direction: column; align-items: stretch; }
+  .guide-nav button { font-size: .84rem; letter-spacing: -.02em; padding-inline: .05rem; }
+  .guide-foot { gap: .48rem; }
+  .guide-foot .btn { padding-inline: .3rem; font-size: .88rem; gap: .22rem; }
+  .guide-goal { padding: .8rem; gap: .5rem; }
+  .guide-goal .icon { width: 1.55rem; height: 1.55rem; }
+  .guide-key span { flex-direction: column; font-size: .8rem; }
+  .guide-example { padding: .7rem; }
+  .guide-pair { gap: .66rem; }
+  #securityCount { gap: .26rem; }
+  #modalBody #guideList li { gap: .58rem; }
+  #guideList img, .guide-symbol { width: 42px; height: 42px; }
+  .guide-line img { width: 42px; height: 42px; }
+}
+@media (max-width: 370px) {
+  .guide-key { gap: .2rem; }
+  .guide-key span { font-size: .76rem; }
+  .guide-line img { width: 36px; height: 36px; }
+  .guide-foot { flex-direction: column; }
+  .guide-nav { gap: .08rem; }
+  .guide-nav button { font-size: .81rem; }
+  .guide-example { padding-inline: .38rem; }
+}
+@media (max-height: 525px) {
+  [data-panel="guide"] .modal-top { padding-block: .25rem; }
+  [data-panel="guide"] #modalBody { display: block; }
+  #guidePane { max-height: calc(92dvh - 8.6rem); }
+  #guidePane[data-topic="Cards"] { display: block; }
+  #modalBody #guideList { overflow: visible; }
+}
+
 /* Front-to-back lookup uses the same category crests as the cards. */
 .modal-card[data-panel="line"] { width: min(100%, 33rem); }
 [data-panel="line"] .modal-top { margin-bottom: .6rem; }
@@ -793,7 +930,7 @@ kbd {
   font: 650 .75rem/1 var(--sans); background: #fff1; border-radius: 4px;
 }
 @media (hover: none), (max-width: 559px) {
-  kbd, #handCue span { display: none; }
+  #screen-game kbd, #handCue span { display: none; }
 }
 .controls:empty, #coach:not([hidden]) ~ .hint-bar, .turn-bar:has(#consequence) .hint-bar { display: none; }
 #screen-game .btn { font-size: 1rem; min-height: 46px; position: relative; }
@@ -880,10 +1017,8 @@ kbd {
 .side .icon { width: 1.16rem; }
 .log { color: var(--quiet); font-size: .9rem; }
 .proceedings li { padding: .25rem 0 .72rem .48rem; border-bottom: 1px dotted var(--rim); }
-.proceedings li::marker, .how li::marker { font-weight: 800; color: var(--red); }
-#continueDay, #replayTutorial { margin: .55rem 0 .26rem; }
-#modalBody .how { margin-bottom: 1rem; }
-.how li { padding-left: .26rem; }
+.proceedings li::marker { font-weight: 800; color: var(--red); }
+#continueDay { margin: .55rem 0 .26rem; }
 #modalBody > .icon { color: var(--red); width: 3.5rem; height: 3.5rem; margin-bottom: .88rem; }
 .table-tip {
   position: fixed; z-index: 80; top: 0; left: 0; width: min(19rem, calc(100vw - 1.5rem));

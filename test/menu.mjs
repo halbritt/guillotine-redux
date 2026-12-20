@@ -72,6 +72,55 @@ async function gallery(page) {
   assert.equal(await page.evaluate(() => document.activeElement.id), 'galleryBtn');
 }
 
+async function guide(page) {
+  const type = () => page.locator('#guideFilter');
+  const search = () => page.getByRole('searchbox', { name: 'Find a card' });
+  const entries = page.locator('#guideList li');
+  await page.click('#helpBtn');
+  assert.ok(await page.locator('.guide-nav').evaluate(el =>
+    el.getBoundingClientRect().bottom < innerHeight && el.scrollWidth <= el.clientWidth + 1));
+  await checkWidth(page);
+  await page.click('#navCards');
+  assert.equal(await entries.count(), 96);
+  await checkWidth(page);
+  await type().selectOption('figure');
+  assert.equal(await entries.count(), 46);
+  await search().fill('Tech queries');
+  assert.deepEqual(await entries.locator('strong').allTextContents(), ['Larry Page', 'Sergey Brin']);
+  await page.click('#navScoring');
+  assert.ok(await page.locator('.guide-pair img').evaluateAll(portraits =>
+    portraits.length === 4 && portraits.every(img => img.clientWidth === img.clientHeight && img.clientWidth > 32)));
+  for (const n of [1, 2, 3, 4, 5]) {
+    await page.click(`#securityCount [data-count="${n}"]`);
+    assert.equal(await page.innerText('#securityTotal'), `${n} × ${n} = ${n*n} point${n === 1 ? '' : 's'}`);
+  }
+  await checkWidth(page);
+  await page.click('#navCards');
+  assert.equal(await search().inputValue(), 'Tech queries');
+  assert.equal(await type().inputValue(), 'figure');
+  await type().selectOption('trick');
+  assert.equal(await entries.count(), 0);
+  assert.match(await page.innerText('#guideCount'), /No matching/);
+  await page.click('#guideClear');
+  assert.equal(await entries.count(), 96);
+  assert.equal(await search().inputValue(), '');
+  await page.click('#navRules');
+  await page.click('#guidePane summary');
+  await page.click('#seeBlocked');
+  assert.equal(await entries.count(), 31);
+  assert.equal(await type().inputValue(), 'blocked');
+  await checkWidth(page);
+  await page.click('#navRules');
+  await page.click('#seeTricks');
+  assert.equal(await entries.count(), 50);
+  await page.click('#navControls');
+  assert.ok(await page.locator('.guide-keys kbd').evaluateAll(keys =>
+    keys.length >= 13 && keys.every(k => k.getClientRects().length > 0)));
+  await checkWidth(page);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'helpBtn');
+}
+
 async function seats(page) {
   await page.click('#passMode');
   await page.fill('#nameInput', 'Ada');
@@ -127,6 +176,14 @@ async function table(page) {
   // and reveals any card without selecting a trick or collecting it.
   const order = () => page.locator('#line .card').evaluateAll(cards => cards.map(c => c.dataset.card).reverse());
   const before = await order();
+  await page.keyboard.press('/');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'guideSearch');
+  const audio = await page.getAttribute('#soundBtn', 'aria-pressed');
+  await page.keyboard.type('mascot');
+  assert.equal(await page.getAttribute('#soundBtn', 'aria-pressed'), audio);
+  assert.match(await page.innerText('#guideList'), /Laid-Off Mascot/);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await handIds(), dealt);
   assert.ok(before.length > 12);
   assert.ok(await page.locator('.line-meta').evaluate(el => {
     const front = el.querySelector('#frontBtn').getBoundingClientRect();
@@ -221,10 +278,11 @@ try {
     const page = await visit(width, height);
     await checkWidth(page);
     await gallery(page);
+    await guide(page);
     await seats(page);
     await table(page);
     await page.close();
-    console.log(width, 'gallery, seats, table navigation and exit passed');
+    console.log(width, 'gallery, Help, seats, table navigation and exit passed');
   }
   await invite();
   assert.deepEqual(errors, []);

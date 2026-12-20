@@ -13,3 +13,19 @@ export const glyph = path => `<svg viewBox="0 0 24 24" class="glyph" aria-hidden
 export const chain = glyph('M10 8l4-4a4 4 0 0 1 6 6l-4 4M8 10l-4 4a4 4 0 0 0 6 6l4-4M8 16l8-8');
 
 export const signed = n => n > 0 ? '+' + n : String(n);
+
+export const NEED_PLAYER = ['afterYou', 'tough', 'callous', 'rush', 'swapHands', 'missingHeads', 'missed', 'peekDiscard'];
+
+export function trickType(c) {
+  if (c.persistent) return ['shield', 'Stays in play'];
+  if (c.effect === 'moveF' || c.effect === 'toFront') return ['right', 'Forward'];
+  if (c.effect === 'moveB' || c.effect === 'frontToBack') return ['left', 'Back'];
+  if (c.effect === 'scarlet') return ['sun', 'End day'];
+  if (c.effect === 'collectExtra') return ['plus', 'Depose twice'];
+  if (c.effect === 'clerical' || c.effect === 'swapHands') return ['repeat', 'Trade'];
+  if (NEED_PLAYER.includes(c.effect) || c.effect === 'twist') return ['target', 'Target'];
+  if (c.effect === 'peekAdd' || c.effect === 'addNobles') return ['plus', 'Add to line'];
+  if (c.effect === 'discardNoble' || c.effect === 'replaceNoble') return ['target', 'Target'];
+  if (c.effect.startsWith('shuffle')) return ['shuffle', 'Shuffle'];
+  return c.line ? ['repeat', 'Change line'] : ['cards', 'Hand'];
+}

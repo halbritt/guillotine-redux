@@ -20,6 +20,11 @@ Private Security cards stay generic.
   Follow the cues to move Larry Ellison to the front, collect him, draw,
   skip an Action and see a chained collection. Normal days start with twelve
   figures. Help lets you replay the lesson.
+- **Help** includes a searchable guide to all 50 tricks and 46 distinct
+  figures. Open **Cards** or press **/** from the table to look up a name,
+  title, category or effect. Filter for face-up tricks or the ones blocked
+  by Locked Replies. In **Scoring**, change the number of Private Security
+  cards to see what the set is worth.
 - **Card gallery** lets you browse the 46 illustrations. Search by name or
   title, filter by category, then open a card to read its effect. Use the
   left and right arrows to browse the results. The shuffle button beside

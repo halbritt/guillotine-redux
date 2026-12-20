@@ -1,14 +1,15 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220b';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220b';
-import { botStep } from '/shared/ai.js?v=20261220b';
-import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220b';
+import { createTutorial } from '/shared/tutorial.js?v=20261220c';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220c';
+import { botStep } from '/shared/ai.js?v=20261220c';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220c';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220b';
-import { createTooltips } from './tooltips.js?v=20261220b';
-import { chain, esc, glyph, icon, signed, symbols } from './ui.js?v=20261220b';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220b';
-import { setupGallery } from './gallery.js?v=20261220b';
+import { createSounds, turnSounds } from './sounds.js?v=20261220c';
+import { createTooltips } from './tooltips.js?v=20261220c';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220c';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220c';
+import { openGuide } from './guide.js?v=20261220c';
+import { setupGallery } from './gallery.js?v=20261220c';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -299,21 +300,6 @@ function onView(v, baseline = false) {
 const myTurn = () => view && view.phase !== 'gameover' && view.you !== null && view.current === view.you && !view.pendingChoice;
 
 const NEED_NOBLE = ['moveF', 'moveB', 'toFront', 'discardNoble', 'replaceNoble'];
-const NEED_PLAYER = ['afterYou', 'tough', 'callous', 'rush', 'swapHands', 'missingHeads', 'missed', 'peekDiscard'];
-
-function trickType(c) {
-  if (c.persistent) return ['shield', 'Stays in play'];
-  if (c.effect === 'moveF' || c.effect === 'toFront') return ['right', 'Forward'];
-  if (c.effect === 'moveB' || c.effect === 'frontToBack') return ['left', 'Back'];
-  if (c.effect === 'scarlet') return ['sun', 'End day'];
-  if (c.effect === 'collectExtra') return ['plus', 'Depose twice'];
-  if (c.effect === 'clerical' || c.effect === 'swapHands') return ['repeat', 'Trade'];
-  if (NEED_PLAYER.includes(c.effect) || c.effect === 'twist') return ['target', 'Target'];
-  if (c.effect === 'peekAdd' || c.effect === 'addNobles') return ['plus', 'Add to line'];
-  if (c.effect === 'discardNoble' || c.effect === 'replaceNoble') return ['target', 'Target'];
-  if (c.effect.startsWith('shuffle')) return ['shuffle', 'Shuffle'];
-  return c.line ? ['repeat', 'Change line'] : ['cards', 'Hand'];
-}
 
 // Mirror of engine legality so only real targets glow (engine still judges).
 function matchesFigure(card, figure) {
@@ -1347,42 +1333,8 @@ function showGameOver(v, reopen = false) {
   if (driver.rematch) $('#rematchBtn').onclick = () => startLocal(driver.rematch());
 }
 
-const HELP = `<p>Collect the most points in three days. If scores tie, the player with the most figures wins. If those counts tie too, share the win.</p>
-<button class="btn primary" id="replayTutorial">${icon('compass')}Replay tutorial</button>
-<h3>On your turn</h3>
-<ol class="how">
-<li><strong>Play a trick.</strong> Choose a card from your hand and any highlighted targets. You normally get one trick. Skip to save it for later.</li>
-<li><strong>Depose.</strong> Take the rightmost figure. Select it or choose Depose. Review the points and effects before you confirm. Hidden draws can change the result.</li>
-<li><strong>Draw.</strong> You get one Action card automatically. There’s no hand limit. When the line runs out, the day ends. Keep your hand, pile and face-up cards for tomorrow.</li>
-</ol>
-<details class="breakdown"><summary>Controls and shortcuts</summary>
-<p>Tap or click to choose. Scroll the line, players and hand sideways. Pause over a card or focus it with the keyboard for a tip. On touch, hold a card for details or hold a button for its hint. Select a score to see its breakdown.</p>
-<ul>
-<li><strong>1–9</strong> select a trick from left to right. <strong>S</strong> skips the Action step.</li>
-<li><strong>Tab</strong> moves between groups, scores and buttons. <strong>← →</strong> browse cards or legal targets. Press <strong>I</strong> to inspect a focused card.</li>
-<li><strong>Enter</strong> activates the focused control, including Depose, Confirm and private hand reveal. <strong>Escape</strong> dismisses a tip, cancels a move or closes a dialog.</li>
-<li><strong>Reorder</strong> the numbered figures by tapping to pick up and drop, or use <strong>Space</strong> to pick up, <strong>← →</strong> to move and <strong>Space</strong> to drop. Then Review order and Confirm.</li>
-<li><strong>Q</strong> opens the whole line, front first. Choose a name to jump to that card without making a move.</li>
-<li><strong>H</strong> or <strong>?</strong> opens Help, <strong>L</strong> opens the Log, <strong>,</strong> opens Settings.</li>
-<li><strong>M</strong> toggles sound effects. Adjust the volume or turn off tooltips in Settings. All moves are also shown on the table or in the Log.</li>
-</ul>
-</details>
-<details class="breakdown"><summary>Scoring and symbols</summary>
-<p>The seal shows this figure’s individual value. The “now” figure is the active player’s full score change before triggers. It includes sets and face-up bonuses. Crown, tower, dome, vault and house mark Tech, Media, Politics, Finance and The People. Grey figures usually cost points.</p>
-<p>A chain links set cards. Private Security is worth the number you hold on each card, so the set scores 1, 4, 9, 16 or 25. Larry Page and Sergey Brin earn two extra points each together. The Whistleblower loses one point per grey card including itself. Numb Public replaces each grey value with +1.</p></details>
-<details class="breakdown"><summary>Timing and Locked Replies</summary>
-<p>An Unpopular Judge at the front blocks the Action step. Erik Prince moves to the back before an Action takes effect. The preview uses that order.</p>
-<p>After a rival’s Action and any required choices, the holder of Algorithm Update may shuffle or privately pass. A Judge permits this interrupt. The original player resumes. Locked Replies anywhere on the table blocks line-changing tricks for everyone, including this interrupt.</p>
-<p><strong>Complete blocked list</strong> — ${ACTIONS.filter(c => c.line).map(c => esc(c.name)).join(', ')}.</p>
-<p>Peter Thiel also takes the next figure. Sam Altman ends the day and stops collections. Jamie Dimon and Ken Griffin summon reinforcements on entry. The recipient of the Mascot chooses a rival, even the original giver. Fashionably Late IPO discards unchosen arrivals.</p>
-</details>
-<details class="breakdown"><summary>Action glossary</summary>
-${[...ACTIONS].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<p><strong>${esc(c.name)}</strong> ${esc(c.text)}</p>`).join('')}
-</details>`;
-
 function help() {
-  openModal(HELP, 'How to play');
-  $('#replayTutorial').onclick = startTutorial;
+  openGuide({ openModal, startTutorial });
 }
 $('#helpBtn').addEventListener('click', help);
 
@@ -1656,7 +1608,7 @@ document.body.classList.toggle('reduce-motion', preference('reduce-motion') === 
 $('#settingsBtn').onclick = settings;
 
 tips.bind($('#soundBtn'), () => ({ title: muted ? 'Unmute sound' : 'Mute sound', detail: 'M · Change volume in Settings' }));
-tips.bind($('#helpBtn'), { title: 'How to play', text: 'Read the rules, look up a trick or replay the tutorial.', detail: 'H or ?' });
+tips.bind($('#helpBtn'), { title: 'How to play', text: 'Read the rules, look up a card or replay the tutorial.', detail: 'H or ? · Help   / · Find a card' });
 tips.bind($('#logBtn'), { title: 'Proceedings', text: 'Review recent tricks, collections and draws.', detail: 'L · Open log' });
 tips.bind($('#settingsBtn'), { title: 'Settings', text: 'Adjust sound, tooltips and motion.', detail: 'Press comma to open' });
 tips.bind($('#homeBtn'), () => ({
@@ -1916,7 +1868,7 @@ document.addEventListener('keydown', (e) => {
       if (browse) { e.preventDefault(); browse.click(); }
     }
     if (e.key === 'Tab') {
-      const focusable = [...$('#modal').querySelectorAll('button, input, select, summary, a[href]')].filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+      const focusable = [...$('#modal').querySelectorAll('button, input, select, summary, a[href], [tabindex="0"]')].filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
       const end = e.shiftKey ? focusable[0] : focusable.at(-1);
       if (document.activeElement === end) {
         e.preventDefault();
@@ -1933,6 +1885,7 @@ document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   const key = e.key.toLowerCase();
   if (key === 'h' || key === '?') { e.preventDefault(); help(); return; }
+  if (key === '/') { e.preventDefault(); openGuide({ openModal, startTutorial }, 'Cards'); return; }
   if (key === ',') { e.preventDefault(); settings(); return; }
   if (key === 'l' && view) { e.preventDefault(); openLog(); return; }
   if (!view || screens.game.hidden) return;
