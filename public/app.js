@@ -398,6 +398,11 @@ function cardEl(c, { mini = false, targetable = false, selected = false, block =
       onInspect(c, el);
     }, 550);
   });
+  // Touch ends on the original card, but its synthetic click can hit
+  // the backdrop of the newly opened inspector and close it again.
+  el.addEventListener('touchend', e => {
+    if (held && e.cancelable) e.preventDefault();
+  }, { passive: false });
   for (const event of ['pointerup', 'pointercancel', 'pointerleave']) {
     el.addEventListener(event, () => { clearTimeout(hold); });
   }
