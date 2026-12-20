@@ -80,6 +80,14 @@ export function createSeatBar(bar, nav) {
   bar.addEventListener('touchstart', e => {
     start = !nav.hidden && e.touches.length === 1 && !e.target.closest('.pile-row') ? e.touches[0] : null;
   }, { passive: true });
+  // Stop a horizontal fling here. Otherwise the browser can use the next
+  // tap to stop scrolling instead of activating the score that was tapped.
+  bar.addEventListener('touchmove', e => {
+    if (!start || e.touches.length !== 1 || !e.cancelable) return;
+    const dx = e.touches[0].clientX - start.clientX;
+    const dy = e.touches[0].clientY - start.clientY;
+    if (Math.abs(dx) > 1.5 * Math.abs(dy)) e.preventDefault();
+  }, { passive: false });
   bar.addEventListener('touchcancel', () => { start = null; });
   bar.addEventListener('touchend', e => {
     if (!start) return;
