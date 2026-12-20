@@ -189,9 +189,16 @@ async function table(page) {
     const front = el.querySelector('#frontBtn').getBoundingClientRect();
     const count = el.querySelector('#lineIndex').getBoundingClientRect();
     const arrows = el.querySelector('.row-tools').getBoundingClientRect();
-    return Math.abs(el.getBoundingClientRect().right - front.right) < 2 && Math.abs(front.top - count.top) < 3 &&
-      (!arrows.width || arrows.left >= count.right);
-  }), 'Front stays above the right end of the row');
+    const group = el.getBoundingClientRect();
+    const row = document.querySelector('#line').getBoundingClientRect();
+    if (innerHeight <= 500 && innerWidth >= 512) {
+      return group.right <= row.left && group.top < row.bottom &&
+        Math.abs(front.right - count.right) < 2 && arrows.width > 0 &&
+        Math.abs(front.top - arrows.top) < 2 && arrows.right <= front.left && front.top >= count.bottom;
+    }
+    return group.bottom <= row.top && Math.abs(group.right - front.right) < 2 &&
+      Math.abs(front.top - count.top) < 3 && (!arrows.width || arrows.left >= count.right);
+  }), 'Front stays on the right of the line controls, above the row or beside it in landscape');
   if (page.viewportSize().width < 700) await page.tap('#lineIndex');
   else await page.keyboard.press('q');
   const rows = page.locator('#figureIndex button');
@@ -339,7 +346,7 @@ async function invite() {
 
 try {
   browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
-  for (const [width, height] of [[1440, 900], [844, 390], [390, 844], [320, 568]]) {
+  for (const [width, height] of [[1440, 900], [844, 600], [844, 390], [568, 320], [390, 844], [320, 568]]) {
     const page = await visit(width, height);
     await checkWidth(page);
     await gallery(page);
