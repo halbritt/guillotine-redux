@@ -394,6 +394,16 @@ try {
     assert.equal(await page.locator('#hand [data-position]').count(), 0);
     await key('7');
     await consequence(/Lost the Congregation.*hand/);
+    // Widening the table can reset the row. The chosen card must be back
+    // in view at resize, even if no separate row observation has fired.
+    assert.ok(await loc('#choice .selected').evaluate(card => {
+      const row = card.parentElement;
+      row.scrollLeft = 0;
+      window.dispatchEvent(new Event('resize'));
+      const face = card.getBoundingClientRect();
+      const edge = row.getBoundingClientRect();
+      return face.left >= edge.left - 1 && face.right <= edge.right + 1;
+    }));
     await click('#controls .ghost');
     assert.equal(await focus(), 'a:congregation-lost#0');
     await click('#allDiscards');

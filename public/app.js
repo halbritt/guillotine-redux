@@ -1107,6 +1107,14 @@ function choose(payload, question, extra = {}) {
 // Only a choice owner receives options. Keep paging controls inside that
 // decision so the same handoff or confirmation hides or disables them all.
 let choiceSize;
+function revealChoice() {
+  const row = $('#choice .pile-row');
+  if (row) revealInRow(row, row.querySelector('.selected, :focus'));
+}
+// A wide layout may reset the scroll position before back-to-back resize
+// events settle. Restore the pick at resize and when the row itself reflows.
+window.addEventListener('resize', revealChoice);
+
 function showChoiceRow(box, title, instruction, options, pick) {
   box.innerHTML = `<p><strong>${esc(title)}</strong> ${esc(instruction)}</p>`;
   const row = document.createElement('div');
@@ -1166,8 +1174,7 @@ function showChoiceRow(box, title, instruction, options, pick) {
   }
   row.onscroll = update;
   choiceSize = new ResizeObserver(() => {
-    // A size change can move the card under review outside the visible row.
-    revealInRow(row, row.querySelector('.selected, :focus'));
+    revealChoice();
     update();
   });
   choiceSize.observe(row);
