@@ -1,19 +1,19 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220j';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220j';
-import { botStep } from '/shared/ai.js?v=20261220j';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220j';
+import { createTutorial } from '/shared/tutorial.js?v=20261220k';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220k';
+import { botStep } from '/shared/ai.js?v=20261220k';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220k';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220j';
-import { createTooltips } from './tooltips.js?v=20261220j';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220j';
-import { reviewMarkup } from './confirmation.js?v=20261220j';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220j';
-import { openGuide } from './guide.js?v=20261220j';
-import { eventText, handoffSummary, logPanel, renderLog } from './log.js?v=20261220j';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220j';
-import { createSeatBar, playerName } from './players.js?v=20261220j';
-import { setupGallery } from './gallery.js?v=20261220j';
+import { createSounds, turnSounds } from './sounds.js?v=20261220k';
+import { createTooltips } from './tooltips.js?v=20261220k';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220k';
+import { reviewMarkup } from './confirmation.js?v=20261220k';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220k';
+import { openGuide } from './guide.js?v=20261220k';
+import { eventText, handoffSummary, logPanel, renderLog } from './log.js?v=20261220k';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220k';
+import { createSeatBar, playerName } from './players.js?v=20261220k';
+import { setupGallery } from './gallery.js?v=20261220k';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -1038,7 +1038,34 @@ function choose(payload, question, extra = {}) {
 // Only a choice owner receives options. Keep paging controls inside that
 // decision so the same handoff or confirmation hides or disables them all.
 let choiceSize;
-function showChoiceRow(box, row) {
+function showChoiceRow(box, title, instruction, options, pick) {
+  box.innerHTML = `<p><strong>${esc(title)}</strong> ${esc(instruction)}</p>`;
+  const row = document.createElement('div');
+  row.className = 'pile-row';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', title);
+  for (const [index, option] of options.entries()) {
+    const badge = document.createElement('span');
+    badge.className = 'choice-key';
+    badge.setAttribute('aria-hidden', 'true');
+    const card = cardEl(option, {
+      targetable: true,
+      onClick: button => {
+        if (moving) return;
+        focusElement(button, false);
+        revealInRow(row, button);
+        button.classList.add('selected');
+        badge.textContent = 'Selected';
+        pick(option);
+      },
+    });
+    if (index < 9) {
+      badge.textContent = index + 1;
+      card.setAttribute('aria-keyshortcuts', badge.textContent);
+    }
+    card.append(badge);
+    row.append(card);
+  }
   const nav = document.createElement('div');
   nav.className = 'choice-tools';
   nav.innerHTML = `<button class="row-arrow" type="button" aria-label="Earlier choices">${icon('left')}</button>
@@ -1070,7 +1097,11 @@ function showChoiceRow(box, row) {
     next.onclick = () => show(cards[ahead]);
   }
   row.onscroll = update;
-  choiceSize = new ResizeObserver(update);
+  choiceSize = new ResizeObserver(() => {
+    // A size change can move the card under review outside the visible row.
+    revealInRow(row, row.querySelector('.selected, :focus'));
+    update();
+  });
   choiceSize.observe(row);
   if (cards.length) choiceSize.observe(cards[0]);
   update();
@@ -1097,17 +1128,17 @@ function renderChoice(v) {
   } else if (c.type === 'clown') box.innerHTML = '<p><strong>The Laid-Off Mascot</strong> · Choose a rival above. Each button shows the change to that rival’s score.</p>';
   else if (c.type === 'discardAction') box.innerHTML = '<p><strong>The Evicted Tenant</strong> · The paperwork demands a sacrifice. Choose a card in your hand to discard it.</p>';
   else if (c.type === 'peekAdd') {
-    box.innerHTML = '<p><strong>Fashionably Late IPO</strong> · Choose one arrival for the back. Values show what you would score now. The others are discarded.</p>';
-    const row = document.createElement('div');
-    row.className = 'pile-row';
-    for (const o of c.options || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ noble: o.uid }, `Add ${o.name} to the back and discard the other arrivals?`, { figure: o }) }));
-    showChoiceRow(box, row);
+    const count = c.options.length;
+    const prompt = count === 1 ? 'Add the last figure to the back of the line.'
+      : 'Choose one for the back of the line. Discard the rest. Points show what you would score now.';
+    const discard = count === 1 ? '' : count === 2 ? ' and discard the other arrival' : ' and discard the other arrivals';
+    showChoiceRow(box, 'Fashionably Late IPO', prompt,
+      c.options, o => choose({ noble: o.uid }, `Add ${o.name} to the back${discard}?`, { figure: o }));
   } else if (c.type === 'peekDiscard') {
-    box.innerHTML = `<p><strong>Their hand, exposed</strong> · Choose ${c.remaining} card${c.remaining > 1 ? 's' : ''} to remove from ${esc(v.players[c.target].name)}.</p>`;
-    const row = document.createElement('div');
-    row.className = 'pile-row';
-    for (const o of c.cards || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ card: o.uid }, `Remove ${o.name} from ${v.players[c.target].name}’s hand?`, { card: o }) }));
-    showChoiceRow(box, row);
+    const rival = v.players[c.target].name;
+    const prompt = c.remaining > 1 ? `Remove ${c.remaining} cards, one at a time.` : 'Choose one card to remove.';
+    showChoiceRow(box, `${rival}’s hand`, prompt,
+      c.cards, o => choose({ card: o.uid }, `Remove ${o.name} from ${rival}’s hand?`, { card: o }));
   }
 }
 
@@ -2083,7 +2114,8 @@ document.addEventListener('keydown', (e) => {
   if (key === 'a') { e.preventDefault(); openHandList(); return; }
   if (key === 'q') { e.preventDefault(); openLineIndex(); return; }
   if (/^[1-9]$/.test(key)) {
-    const selected = $('#hand').querySelectorAll('button')[Number(key) - 1];
+    const row = $('#choice .pile-row') || $('#hand');
+    const selected = row.querySelectorAll('button')[Number(key) - 1];
     focusElement(selected);
     selected?.click();
     return;

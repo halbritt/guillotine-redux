@@ -1102,7 +1102,7 @@ kbd {
 }
 .choice-bar { justify-content: start; line-height: 1.32; border-color: var(--gold); }
 .choice-bar p { flex: 1 1 18rem; }
-.choice-bar .pile-row { width: 100%; }
+.choice-bar .pile-row { width: 100%; justify-content: safe center; padding: 1.05rem .48rem .55rem; }
 .choice-tools {
   width: 100%; display: flex; align-items: center; justify-content: center; gap: .7rem;
   font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums;
@@ -1112,6 +1112,46 @@ kbd {
 .choice-bar .card:not(.action-card) .ctitle { display: none; }
 .choice-bar .fx { margin-bottom: .46rem; }
 .choice-bar:not([hidden]) + .turn-bar:has(.controls:empty) { display: none; }
+/* Keep private choices and the instructions they belong to together. */
+.choice-bar:has(.pile-row) p strong {
+  display: block; color: var(--gold); font: 730 1.18rem/1.18 var(--serif); margin-bottom: .34rem;
+}
+.choice-bar .action-card { flex: 1 0 11rem; max-width: 20rem; }
+.choice-key {
+  position: absolute; top: -.99rem; left: 50%; transform: translateX(-50%);
+  border: 1px solid #ae762a; color: var(--ink); background: var(--gold);
+  border-radius: .34rem; font: 800 .78rem/1.2 var(--sans);
+  padding: .09rem .4rem; min-width: 1.5rem; white-space: nowrap;
+}
+#choice:has(.selected) .card:not(.selected) { outline: none; background: #e6e4d6; }
+.choice-key:empty, #choice:has(.selected) .card:not(.selected) .choice-key,
+#screen-game:has(#choice .choice-key) #hand [data-position]::after { display: none; }
+@media (min-width: 800px) {
+  .choice-bar:has(.pile-row) {
+    display: grid; grid-template-columns: minmax(12rem, .75fr) minmax(0, 2fr); column-gap: 1.3rem;
+  }
+  .choice-bar:has(.pile-row) p strong { margin-bottom: .65rem; font-size: 1.36rem; }
+  .choice-bar .choice-tools { grid-column: 2; }
+  .choice-bar .pile-row { gap: 1rem; }
+}
+@media (min-width: 1120px) {
+  .choice-bar:has(.pile-row) { grid-template-columns: minmax(13rem, 1fr) minmax(0, 3.8fr); }
+  #choice .card:not(.action-card) {
+    display: grid; flex: 1 0 0; max-width: 26rem;
+    grid-template-columns: clamp(5.3rem, 7.1vw, 7.3rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: .76rem; padding: .76rem; text-align: left;
+  }
+  #choice .portrait { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+  #choice .valuation { grid-column: 1; grid-row: 3; width: 100%; align-self: start; margin-top: .36rem; }
+  #choice .card:not(.action-card) :is(.crest,.cname,.ctitle,.fx) { grid-column: 2; }
+  #choice .card:not(.action-card) .cname { font-size: 1.17rem; align-self: end; }
+  #choice .crest { justify-content: start; gap: .5rem; }
+  #choice .ctitle:not(:has(+ .fx)) { display: block; }
+  #choice .fx { margin: 0; }
+  .large-cards #choice .card:not(.action-card) { grid-template-columns: 6.3rem minmax(0, 1fr); }
+  .large-cards #choice .card:not(.action-card) .cname { font-size: 1.32rem; }
+}
 #coach {
   display: flex; align-items: center; gap: 1rem; color: #ffe9a3;
   font-size: 1rem; font-weight: 650; flex: 1 1 26rem; line-height: 1.35;

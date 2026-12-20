@@ -50,7 +50,9 @@ Private Security cards stay generic.
   Inactive lobbies and finished games expire after two hours, other
   inactive rooms after twelve.
 
-Use **1–9** to pick a trick, **S** to skip, arrow keys to move focus,
+Use **1–9** to pick a trick or a numbered card when the game asks
+you to choose. Your pick stays marked until you confirm or cancel.
+Use **S** to skip, arrow keys to move focus,
 **Enter** to activate and **Esc** to dismiss a tip or cancel a move.
 **Space** picks up and drops a card during a reorder. Open Help with
 **H** or **?**, the Log with **L**, and Settings with **,**. Scroll the

@@ -1,10 +1,10 @@
 // Reference material uses only the printed deck. Looking up a card must
 // work before the first deal and must never reveal another player's hand.
-import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220j';
-import { scorePublicPile } from '../shared/engine.js?v=20261220j';
+import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220k';
+import { scorePublicPile } from '../shared/engine.js?v=20261220k';
 import { portraits } from '../shared/portraits.js';
-import { cast } from './gallery.js?v=20261220j';
-import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220j';
+import { cast } from './gallery.js?v=20261220k';
+import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220k';
 
 const security = NOBLES.filter(c => c.pts === 'guards');
 const normalize = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
@@ -94,7 +94,7 @@ const controls = `<p>Scroll sideways through the line and your hand. Tap the day
   <p>Hold a card to inspect it or a control to get a hint. On a computer, hover or focus for a tip and right-click a card to inspect it.</p>
   <dl class="guide-keys">
     ${[
-      ['1–9', 'Choose a trick from left to right.'],
+      ['1–9', 'Choose a numbered option or a trick from your hand.'],
       ['A', 'Open your hand and see which tricks you can play.'],
       ['S', 'Skip the Action step.'],
       ['Q', 'See the line, front first. Pick a name to jump to it.'],
