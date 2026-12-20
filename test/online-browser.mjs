@@ -55,6 +55,13 @@ try {
     await press(host.locator('#hand [data-card="a:martyr-complex#0"]'));
     assert.equal(await host.locator('#line [data-card="n:mayor"].targetable').count(), 0);
     assert.equal(await host.locator('#line [data-card="n:spy"].targetable').count(), 1);
+    await press(host.locator('#lineIndex'));
+    assert.equal(await host.locator('#figureIndex button').last().getAttribute('data-jump'), 'n:spy');
+    assert.deepEqual(await host.locator('#figureIndex .legal').evaluateAll(items => items.map(i => i.dataset.jump)),
+      await host.locator('#line .targetable').evaluateAll(items => items.map(i => i.dataset.card).reverse()));
+    await press(host.locator('#figureIndex .legal[data-jump="n:spy"]'));
+    assert.equal(await host.locator('#line .located').getAttribute('data-card'), 'n:spy');
+    assert.equal(await host.locator('#line .selected, #confirmMove').count(), 0);
     await cancel(host);
     assert.deepEqual(await hand(host), initial);
     await press(host.locator('#hand [data-card="a:offshore#0"]'));
@@ -97,8 +104,12 @@ try {
     await cancel(host);
     assert.equal(await host.locator('#players .pile-row .card').count(), 0);
     await press(collect);
+    await press(guest.locator('#lineIndex'));
+    const front = await guest.locator('#figureIndex button').first().getAttribute('data-jump');
     await confirm(host);
     await guest.locator('#controls button', { hasText: /Skip Action/i }).waitFor();
+    assert.notEqual(await guest.locator('#figureIndex button').first().getAttribute('data-jump'), front);
+    await press(guest.locator('#modalClose'));
     assert.equal(await guest.locator('#players .pile-row .card').count(), 1);
     assert.equal((await hand(host)).length, 5);
     await host.reload();

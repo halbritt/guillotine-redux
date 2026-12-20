@@ -1,14 +1,14 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220a';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220a';
-import { botStep } from '/shared/ai.js?v=20261220a';
-import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220a';
+import { createTutorial } from '/shared/tutorial.js?v=20261220b';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220b';
+import { botStep } from '/shared/ai.js?v=20261220b';
+import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220b';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220a';
-import { createTooltips } from './tooltips.js?v=20261220a';
-import { chain, esc, glyph, icon, signed, symbols } from './ui.js?v=20261220a';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220a';
-import { setupGallery } from './gallery.js?v=20261220a';
+import { createSounds, turnSounds } from './sounds.js?v=20261220b';
+import { createTooltips } from './tooltips.js?v=20261220b';
+import { chain, esc, glyph, icon, signed, symbols } from './ui.js?v=20261220b';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220b';
+import { setupGallery } from './gallery.js?v=20261220b';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -291,6 +291,8 @@ function onView(v, baseline = false) {
     $('#continueDay').onclick = closeModal;
   } else if ($('#scoreContents')) {
     renderScore(Number($('#scoreContents').dataset.player));
+  } else if ($('#figureIndex')) {
+    renderLineIndex();
   }
 }
 
@@ -493,8 +495,13 @@ const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => 
   const row = $('#' + controls.dataset.row);
   const [back, forward] = controls.children;
   const line = row.id === 'line';
+  let lastMax;
   function update() {
     const max = row.scrollWidth - row.clientWidth;
+    // A queued scroll event can arrive after a resize but before the
+    // observer. Preserve a pinned front in either callback.
+    if (line && max !== lastMax && !$('#frontBtn').classList.contains('away')) showFront();
+    lastMax = max;
     controls.hidden = max <= 1;
     back.disabled = row.scrollLeft <= 1;
     forward.disabled = row.scrollLeft >= max - 1;
@@ -509,10 +516,7 @@ const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => 
     };
   }
   row.addEventListener('scroll', update);
-  new ResizeObserver(() => {
-    if (line && !$('#frontBtn').classList.contains('away')) showFront();
-    update();
-  }).observe(row);
+  new ResizeObserver(update).observe(row);
   return update;
 });
 $('#frontBtn').onclick = () => {
@@ -646,7 +650,9 @@ function render() {
   // line (rendered back-to-front so the front sits by the guillotine)
   const lineEl = $('#line');
   lineEl.innerHTML = '';
-  $('#lineMeta').innerHTML = `${icon('sun')}<strong>Day ${v.day} / 3</strong> <span>${v.line.length} in line</span><span>${v.nobleDeck} in deck</span>${icon('down')}`;
+  $('#lineMeta').innerHTML = `${icon('sun')}<strong>Day ${v.day} / 3</strong><span>${v.nobleDeck} in deck</span>${icon('down')}`;
+  $('#lineIndex').hidden = !v.line.length;
+  $('#lineCount').textContent = `${v.line.length} in line`;
   $('#figuresLeft').textContent = `${v.nobleDeck} figure${v.nobleDeck === 1 ? '' : 's'}`;
   $('#tricksLeft').textContent = `${v.actionDeck} trick${v.actionDeck === 1 ? '' : 's'}`;
   $('#frontBtn').hidden = !v.line.length;
@@ -1111,7 +1117,7 @@ function offerCollect() {
 function renderControls(v) {
   const box = $('#controls');
   for (const id of ['choice', 'hand', 'players', 'line']) $('#' + id).inert = !!confirmation;
-  for (const el of document.querySelectorAll('.row-tools, #frontBtn')) el.inert = !!confirmation;
+  for (const el of document.querySelectorAll('.row-tools, #frontBtn, #lineIndex')) el.inert = !!confirmation;
   box.innerHTML = '';
   if (confirmation) {
     box.append(Object.assign(document.createElement('p'), { id: 'consequence', textContent: confirmation.description }));
@@ -1356,6 +1362,7 @@ const HELP = `<p>Collect the most points in three days. If scores tie, the playe
 <li><strong>Tab</strong> moves between groups, scores and buttons. <strong>← →</strong> browse cards or legal targets. Press <strong>I</strong> to inspect a focused card.</li>
 <li><strong>Enter</strong> activates the focused control, including Depose, Confirm and private hand reveal. <strong>Escape</strong> dismisses a tip, cancels a move or closes a dialog.</li>
 <li><strong>Reorder</strong> the numbered figures by tapping to pick up and drop, or use <strong>Space</strong> to pick up, <strong>← →</strong> to move and <strong>Space</strong> to drop. Then Review order and Confirm.</li>
+<li><strong>Q</strong> opens the whole line, front first. Choose a name to jump to that card without making a move.</li>
 <li><strong>H</strong> or <strong>?</strong> opens Help, <strong>L</strong> opens the Log, <strong>,</strong> opens Settings.</li>
 <li><strong>M</strong> toggles sound effects. Adjust the volume or turn off tooltips in Settings. All moves are also shown on the table or in the Log.</li>
 </ul>
@@ -1381,7 +1388,7 @@ $('#helpBtn').addEventListener('click', help);
 
 function clearBoard() {
   for (const id of ['hand', 'handCue', 'handCount', 'choice', 'controls', 'log', 'players', 'line',
-    'lineMeta', 'figuresLeft', 'tricksLeft', 'hint', 'hintSub', 'srLive', 'coach', 'handoffSummary']) {
+    'lineMeta', 'lineCount', 'figuresLeft', 'tricksLeft', 'hint', 'hintSub', 'srLive', 'coach', 'handoffSummary']) {
     $('#' + id).replaceChildren();
   }
 }
@@ -1541,6 +1548,65 @@ function openLog() {
 }
 $('#logBtn').onclick = openLog;
 $('#recentBtn').onclick = openLog;
+// The row and its overview must use the same order, including a pending
+// rearrangement or a Spy moving to the back. Jumping never selects a target.
+function renderLineIndex() {
+  const list = $('#figureIndex');
+  const line = previewOrder();
+  if (!line.length) { closeModal(); return; }
+  const current = document.activeElement.dataset.jump;
+  const targets = new Set([...document.querySelectorAll('#line .targetable')].map(el => el.dataset.card));
+  const whose = view.players[view.current].name;
+  $('#indexNote').textContent = targets.size
+    ? 'Marked figures are legal targets. Choose one to find it on the table.'
+    : `Choose a figure to find it on the table. Values show ${whose}’s gain or loss before effects.`;
+  list.innerHTML = line.map((c, i) => {
+    const legal = targets.has(c.uid);
+    const value = c.uid === 'n:clown' ? 'Pass on' : signed(c.gain);
+    const [category, path] = symbols[c.color];
+    return `<li><button type="button" class="index-row c-${c.color}${legal ? ' legal' : ''}" data-jump="${esc(c.uid)}">
+      <span class="index-place num">${i + 1}${i ? '' : '<span class="visually-hidden">, front</span>'}</span>
+      <img src="${portraits[c.uid.slice(2)].src}" width="40" height="40" alt="">
+      <span class="index-name">${esc(c.name)}</span>
+      ${legal ? icon('target') + '<span class="visually-hidden">Legal target</span>' : ''}
+      <span class="index-gain num">${glyph(path)}<span class="visually-hidden">${category}</span>${value}</span>
+    </button></li>`;
+  }).join('');
+  if (current) {
+    const buttons = [...list.querySelectorAll('button')];
+    focusElement(buttons.find(el => el.dataset.jump === current) || buttons[0] || $('#modalClose'));
+  }
+}
+
+function openLineIndex() {
+  if (!view?.line.length || confirmation) return;
+  openModal(`<p id="indexNote"></p><ol id="figureIndex" aria-label="Front to back"></ol>`, 'Line · front first', 'line');
+  renderLineIndex();
+  $('#figureIndex').onkeydown = e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const buttons = [...e.currentTarget.querySelectorAll('button')];
+    const i = buttons.indexOf(e.target);
+    const destination = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: buttons.length - 1 }[e.key];
+    if (destination === undefined) return;
+    e.preventDefault();
+    focusElement(buttons[destination]);
+  };
+  $('#figureIndex').onclick = e => {
+    const button = e.target.closest('[data-jump]');
+    if (!button) return;
+    const card = [...$('#line').children].find(el => el.dataset.card === button.dataset.jump);
+    if (!card) return;
+    closeModal();
+    card.classList.add('located');
+    card.addEventListener('blur', () => card.classList.remove('located'), { once: true });
+    focusElement(card);
+  };
+}
+$('#lineIndex').onclick = openLineIndex;
+tips.bind($('#lineIndex'), {
+  title: 'See the whole line', text: 'Browse from the front and jump to a figure without playing a move.', detail: 'Q · View line',
+});
+
 function openDecks() {
   if (!view) return;
   const discards = [...view.actionDiscard].reverse();
@@ -1876,6 +1942,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (confirmation) return;
+  if (key === 'q') { e.preventDefault(); openLineIndex(); return; }
   if (/^[1-9]$/.test(key)) {
     const selected = $('#hand').querySelectorAll('button')[Number(key) - 1];
     focusElement(selected);

@@ -49,8 +49,10 @@ Use **1–9** to pick a trick, **S** to skip, arrow keys to move focus,
 **Space** picks up and drops a card during a reorder. Open Help with
 **H** or **?**, the Log with **L**, and Settings with **,**. Scroll the
 hand and line sideways on smaller screens or use the arrow buttons.
-**Front** returns to the next figure. Tap the day to check the decks and
-read discarded tricks. Tap a score to see which figures, sets and face-up
+**Front** returns to the next figure. Tap the line count or press **Q**
+to see the full line in order from the front. Choose a name to jump to
+that card without making a move. Tap the day to check the decks and read
+discarded tricks. Tap a score to see which figures, sets and face-up
 tricks count toward it. The arrows switch between players. From Day 2,
 the score sheet also shows how many points each day added or cost you.
 

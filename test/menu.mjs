@@ -123,6 +123,50 @@ async function table(page) {
   await page.getByRole('dialog', { name: 'Decks and discards' }).waitFor();
   assert.match(await page.locator('#modalBody').innerText(), /figures.*tricks/);
   await page.click('#modalClose');
+  // The main row runs from back to front. The index starts at the front
+  // and reveals any card without selecting a trick or collecting it.
+  const order = () => page.locator('#line .card').evaluateAll(cards => cards.map(c => c.dataset.card).reverse());
+  const before = await order();
+  assert.ok(before.length > 12);
+  assert.ok(await page.locator('.line-meta').evaluate(el => {
+    const front = el.querySelector('#frontBtn').getBoundingClientRect();
+    const count = el.querySelector('#lineIndex').getBoundingClientRect();
+    const arrows = el.querySelector('.row-tools').getBoundingClientRect();
+    return Math.abs(el.getBoundingClientRect().right - front.right) < 2 && Math.abs(front.top - count.top) < 3 &&
+      (!arrows.width || arrows.left >= count.right);
+  }), 'Front stays above the right end of the row');
+  if (page.viewportSize().width < 700) await page.tap('#lineIndex');
+  else await page.keyboard.press('q');
+  const rows = page.locator('#figureIndex button');
+  assert.deepEqual(await rows.evaluateAll(items => items.map(el => el.dataset.jump)), before);
+  await checkWidth(page);
+  if (page.viewportSize().width < 700) await rows.last().tap();
+  else {
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+  }
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.card), before.at(-1));
+  assert.ok(await page.locator('#line .located').evaluate(card => {
+    const rect = card.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth;
+  }));
+  assert.deepEqual(await order(), before);
+  assert.equal(await page.locator('#confirmMove').count(), 0);
+  const size = page.viewportSize();
+  if (size.width === 390) {
+    await page.setViewportSize({ ...size, width: 440 });
+    await page.waitForFunction(() => innerWidth === 440);
+    assert.ok(await page.locator('#line').evaluate(el => el.scrollLeft < 16), 'a deliberate jump stays at the back');
+  }
+  await page.click('#frontBtn');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.card), before[0]);
+  if (size.width === 390) {
+    for (const width of [400, 420, 440, 500, 390]) {
+      await page.setViewportSize({ ...size, width });
+      await page.waitForFunction(w => innerWidth === w && document.querySelector('#line .front').getBoundingClientRect().right <= w, width);
+    }
+  }
   await page.click('#homeBtn');
   await page.click('#stayBtn');
   assert.deepEqual(await handIds(), dealt);
