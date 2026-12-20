@@ -244,14 +244,16 @@ async function table(page) {
 }
 
 async function invite() {
-  const host = await visit(1280, 720);
+  const host = await visit(1280, 720, url + '/?theme=paper#table');
   await host.click('#onlineMode');
   await host.fill('#nameInput', 'Host');
   await host.click('#createBtn');
   await host.locator('#memberList li').waitFor();
   assert.ok(await host.isDisabled('#startBtn'));
   const link = await host.inputValue('#shareLink');
-  assert.deepEqual([...new URL(link).searchParams], [['room', await host.locator('#roomCode').innerText()]]);
+  const code = await host.locator('#roomCode').innerText();
+  assert.equal(link, url + '/?room=' + code);
+  assert.equal(await host.innerText('#roomCount'), '1 / 5 seats');
   // A successful copy must not mask a later denial of clipboard access.
   await host.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: {
     async writeText(text) {
@@ -266,18 +268,71 @@ async function invite() {
   assert.equal(await host.locator('#copyLinkBtn').innerText(), 'Copy link');
   assert.ok(await host.locator('#shareLink').evaluate(el =>
     document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === el.value.length));
+  await host.evaluate(() => { navigator.clipboard.copied = ''; });
+  await host.click('#copyCodeBtn');
+  assert.equal(await host.evaluate(() => navigator.clipboard.copied), code);
+  assert.ok(await host.isHidden('#shareLink'));
+  await host.click('#copyCodeBtn');
+  assert.equal(await host.evaluate(() => window.getSelection().toString()), code);
   await host.selectOption('#roomBots', '4');
+  assert.equal(await host.innerText('#roomCount'), '5 / 5 seats');
   const guest = await visit(390, 844, link);
   assert.equal(await guest.inputValue('#joinCode'), new URL(link).searchParams.get('room'));
   assert.ok(await guest.locator('#joinSetup').evaluate(el => el === el.parentElement.firstElementChild));
+  const paste = invite => guest.locator('#joinCode').evaluate((input, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', text);
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
+  }, invite);
+  await paste(link + 'X');
+  assert.equal(await guest.inputValue('#joinCode'), '');
+  await guest.tap('#joinBtn');
+  assert.ok(await guest.isVisible('#joinNote'));
+  assert.equal(await guest.evaluate(() => document.activeElement.id), 'joinCode');
+  await paste(link);
+  assert.equal(await guest.inputValue('#joinCode'), code);
+  assert.equal(await guest.innerText('#joinNote'), '');
+  await guest.evaluate(() => Object.defineProperty(navigator, 'share', { value: async data => {
+    window.shared = data;
+    if (window.rejectShare) throw new DOMException('Unavailable', window.rejectShare);
+  } }));
   await guest.fill('#nameInput', 'Guest');
   await guest.tap('#joinBtn');
   await host.locator('#memberList li').nth(1).waitFor();
   assert.equal(await host.inputValue('#roomBots'), '3');
+  assert.equal(await host.innerText('#roomCount'), '5 / 5 seats');
   assert.ok(await host.isEnabled('#startBtn'));
   await guest.locator('#memberList li').nth(1).waitFor();
   assert.ok(await guest.isHidden('#hostControls'));
+  assert.equal(await guest.innerText('#roomCount'), '2 joined');
+  assert.match(await guest.innerText('#lobbyWaiting'), /Host/);
+  assert.equal(await guest.evaluate(() => window.shared), undefined);
+  await guest.tap('#shareBtn');
+  assert.deepEqual(await guest.evaluate(() => window.shared), { title: 'Guillotine Redux', url: link });
+  await guest.evaluate(() => { window.rejectShare = 'AbortError'; });
+  await guest.tap('#shareBtn');
+  assert.ok(await guest.isHidden('#shareLink'));
+  await guest.evaluate(() => { window.rejectShare = 'NotAllowedError'; });
+  await guest.tap('#shareBtn');
+  await guest.waitForSelector('#shareLink');
+  assert.equal(await guest.inputValue('#shareLink'), link);
   await checkWidth(guest);
+  for (const name of ['Three', 'Four', 'Five']) {
+    const response = await fetch(url + '/api/rooms/' + code + '/join', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }),
+    });
+    assert.ok(response.ok);
+  }
+  for (const page of [host, guest]) {
+    await page.waitForSelector('#roomFull');
+    assert.ok(await page.isHidden('#shareLink'));
+    assert.ok(await page.isHidden('#copyLinkBtn'));
+    assert.ok(await page.isDisabled('#copyCodeBtn'));
+    assert.equal(await page.locator('#memberList li').count(), 5);
+    await checkWidth(page);
+  }
+  assert.equal(await host.inputValue('#roomBots'), '0');
+  assert.ok(await host.isEnabled('#startBtn'));
   await guest.close();
   await host.close();
 }

@@ -1,19 +1,20 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220k';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220k';
-import { botStep } from '/shared/ai.js?v=20261220k';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220k';
+import { createTutorial } from '/shared/tutorial.js?v=20261220l';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220l';
+import { botStep } from '/shared/ai.js?v=20261220l';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220l';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220k';
-import { createTooltips } from './tooltips.js?v=20261220k';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220k';
-import { reviewMarkup } from './confirmation.js?v=20261220k';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220k';
-import { openGuide } from './guide.js?v=20261220k';
-import { eventText, handoffSummary, logPanel, renderLog } from './log.js?v=20261220k';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220k';
-import { createSeatBar, playerName } from './players.js?v=20261220k';
-import { setupGallery } from './gallery.js?v=20261220k';
+import { createSounds, turnSounds } from './sounds.js?v=20261220l';
+import { createTooltips } from './tooltips.js?v=20261220l';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220l';
+import { reviewMarkup } from './confirmation.js?v=20261220l';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220l';
+import { openGuide } from './guide.js?v=20261220l';
+import { eventText, handoffSummary, logPanel, renderLog } from './log.js?v=20261220l';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220l';
+import { createSeatBar, playerName } from './players.js?v=20261220l';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220l';
+import { setupGallery } from './gallery.js?v=20261220l';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -1834,6 +1835,7 @@ tips.bind($('#createBtn'), { title: 'Host a table', text: 'Get a four-character 
 tips.bind($('#joinBtn'), { title: 'Join a table', text: 'Enter the four-character code from the host.' });
 tips.bind($('#localSetup [type="submit"]'), { title: 'Pass and play', text: 'The table covers each private hand before you pass the device.' });
 tips.bind($('#shuffleBtn'), { title: 'New faces', text: 'Show three other portraits from the deck.' });
+tips.bind($('#copyCodeBtn'), { title: 'Copy the room code', text: 'Friends can enter this code under Play online.' });
 tips.bind($('#copyLinkBtn'), { title: 'Copy the invite', text: 'Share this room’s link with another player.' });
 tips.bind($('#startBtn'), { title: 'Start the game', text: 'Deal to the people here and the bots you selected. Joining then closes.' });
 tips.bind($('#revealSeat'), { title: 'Reveal your hand', text: 'Check that the right player has the device before showing private cards.' });
@@ -1856,11 +1858,12 @@ function selectMode(mode) {
   $('#playMenu').hidden = !!mode;
   $('#setup').hidden = !mode;
   $('#onlineSetup').hidden = !online;
-  const invited = online && /^[a-z0-9]{4}$/i.test($('#joinCode').value);
+  joinNote();
+  const invited = online && !!roomCode($('#joinCode').value);
   $('#onlineSetup').classList.toggle('invited', invited);
   $('#onlineSetup').prepend(invited ? $('#joinSetup') : $('.host-room'));
   $('#localSetup').hidden = mode !== 'local';
-  $('#setupTitle').textContent = online ? 'Play online' : 'Pass & play';
+  $('#setupTitle').textContent = invited ? 'Join a room' : online ? 'Play online' : 'Pass & play';
   window.scrollTo(0, 0);
   if (mode) focusElement($('#setupTitle'), false);
 }
@@ -1875,11 +1878,6 @@ $('#backBtn').onclick = () => {
   focusElement(opener);
 };
 
-function limitBots(select, people) {
-  for (const option of select.options) option.disabled = people + Number(option.value) > 5;
-  select.value = Math.min(Number(select.value), 5 - people);
-  return people + Number(select.value);
-}
 function updateSeats() {
   const seats = $('#otherSeats').querySelectorAll('input');
   seats.forEach((input, i) => {
@@ -1929,7 +1927,8 @@ async function requestSeat(code = '') {
     if (screens.home.hidden) return;
     enterLobby({ code: code || r.code, token: r.token, playerIdx: r.playerIdx, isHost: !code });
   } catch (err) {
-    fail(err.message);
+    if (code) joinNote(err.message === 'Room not found' ? 'Room not found. Check the code with your host.' : err.message);
+    else fail(err.message);
   } finally {
     fields.forEach(field => { field.disabled = false; });
     action.textContent = label;
@@ -1942,16 +1941,7 @@ function enterLobby(room) {
   returnRoom = null;
   tutorial = false;
   try { sessionStorage.setItem('gr-room', JSON.stringify(room)); } catch { /* private mode */ }
-  $('#roomCode').textContent = room.code;
-  const url = new URL(location.href);
-  url.searchParams.set('room', room.code);
-  $('#shareLink').value = url.href;
-  $('#copyLinkBtn').textContent = 'Copy link';
-  $('#roomBots').value = '0';
-  $('#startBtn').disabled = true;
-  history.replaceState(null, '', url);
-  $('#hostControls').hidden = !room.isHost;
-  $('#lobbyWaiting').hidden = room.isHost;
+  setupInvite(room, announce);
   $('#startBtn').onclick = async () => {
     $('#startBtn').disabled = true;
     try {
@@ -1964,23 +1954,8 @@ function enterLobby(room) {
   };
   driver = makeOnlineDriver(room);
   show('lobby');
+  focusElement($('#roomTitle'), false);
   driver.connect();
-}
-
-function renderLobby(room, snap) {
-  show('lobby');
-  $('#memberList').innerHTML = snap.members.map((m, i) =>
-    `<li>${icon('user')}<span>${esc(m.name)}</span>${m.isHost ? '<small>Host</small>' : ''}${i === snap.you ? '<small>You</small>' : ''}</li>`
-  ).join('');
-  $('#roomCount').textContent = snap.members.length + ' / 5';
-  if (!room.isHost) return;
-  const update = () => {
-    const seats = limitBots($('#roomBots'), snap.members.length);
-    $('#startBtn').disabled = seats < 2;
-    $('#startHint').textContent = seats < 2 ? 'Wait for a friend or add a bot.' : `Ready to deal to ${seats} players.`;
-  };
-  $('#roomBots').onchange = update;
-  update();
 }
 
 $('#tutorialBtn').onclick = startTutorial;
@@ -1997,24 +1972,8 @@ $('#localSetup').onsubmit = (e) => {
 setupGallery({ cardEl, openModal, icon, announce });
 $('#soloBtn').addEventListener('click', startSolo);
 $('#createBtn').addEventListener('click', () => requestSeat());
-$('#joinSetup').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const code = $('#joinCode').value.trim();
-  if (!/^[a-z0-9]{4}$/i.test(code)) { fail('Enter the four letters or numbers from your host’s invite.'); return; }
-  requestSeat(code.toUpperCase());
-});
-$('#copyLinkBtn').addEventListener('click', async () => {
-  const link = $('#shareLink');
-  try {
-    await navigator.clipboard.writeText(link.value);
-    $('#copyLinkBtn').innerHTML = icon('check') + 'Copied';
-    announce('Room link copied.');
-  } catch {
-    $('#copyLinkBtn').textContent = 'Copy link';
-    link.select();
-    fail('Copy the selected link to share your room.');
-  }
-});
+setupJoin(requestSeat);
+
 function leaveTable() {
   driver?.pause?.();
   tutorial = false;
@@ -2146,14 +2105,15 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-const prefill = new URLSearchParams(location.search).get('room');
+const prefill = inviteCode(location.href, location);
 show('home');
-if (prefill) {
-  $('#joinCode').value = prefill.toUpperCase();
+if (new URLSearchParams(location.search).has('room')) {
+  $('#joinCode').value = prefill;
   selectMode('online');
+  if (!prefill) joinNote('This invite needs a four-character room code. Check the link with your host.');
 }
 // Refresh recovery: if this tab held a seat in the URL's room, reattach.
 try {
   const saved = JSON.parse(sessionStorage.getItem('gr-room') || 'null');
-  if (saved && prefill && saved.code === prefill.toUpperCase()) enterLobby(saved);
+  if (saved && prefill && saved.code === prefill) enterLobby(saved);
 } catch { /* private mode */ }

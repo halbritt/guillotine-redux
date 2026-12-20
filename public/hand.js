@@ -1,7 +1,7 @@
 // The table, the hand list and the card tips share a single preview.
 // Only the engine commits a move. Never use another player's private cards.
-import { CATEGORIES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220k';
-import { esc, icon, NEED_PLAYER, symbols, trickType } from './ui.js?v=20261220k';
+import { CATEGORIES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220l';
+import { esc, icon, NEED_PLAYER, symbols, trickType } from './ui.js?v=20261220l';
 
 export const NEED_NOBLE = ['moveF', 'moveB', 'toFront', 'discardNoble', 'replaceNoble'];
 

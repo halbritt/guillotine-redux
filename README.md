@@ -39,13 +39,16 @@ Private Security cards stay generic.
   may need to decide in the middle of a turn. Switching windows covers
   private information. Local games end on reload. A shared screen relies
   on players respecting the handoff.
-- **Play online** seats two to five people and bots. Share the four-character
-  code or room link. The link fills in the code so a guest can enter a
-  name and choose **Join**. Only the host starts play and can replace a guest
-  with a bot. Reload the same tab to reattach. Replacement retires the
-  guest's seat permanently. A temporary connection failure keeps your
-  seat and retries. If the room expired or the host replaced you while
-  you were away, the game explains what happened and returns you home.
+- **Play online** seats two to five people and bots. Copy the four-character
+  code or room link, or use **Share** on supported devices. Guests can open
+  the link or paste it into the room code field, enter a name and choose
+  **Join**. The host sees the seat count including bots. New guests take
+  priority over bots until the game starts. Only the host can start play
+  or replace a guest with a bot. Reload the same tab to reattach.
+  Replacement retires the guest's seat permanently. If you lose your
+  connection, the game holds your seat and tries to reconnect. If the
+  room expired or the host replaced you while you were away, the game
+  explains what happened and returns you home.
   The server holds rooms in memory, so a server restart ends them.
   Inactive lobbies and finished games expire after two hours, other
   inactive rooms after twelve.

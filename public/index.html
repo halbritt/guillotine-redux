@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#f8efd9">
 <link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=20261220k">
-<link rel="icon" href="/seal.svg?v=20261220k">
+<link rel="stylesheet" href="/style.css?v=20261220l">
+<link rel="icon" href="/seal.svg?v=20261220l">
 </head>
 <body data-screen="home">
 <img class="skyline" src="/paris.webp" width="2172" height="724" alt="">
@@ -109,11 +109,12 @@
           <p>Invite friends with a link or a four-character code.</p>
         </div>
         <form id="joinSetup">
-          <label for="joinCode">Join by room code</label>
+          <label for="joinCode">Room code or invite link</label>
           <div class="field-row">
-            <input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Room code">
+            <input id="joinCode" maxlength="4" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="joinNote">
             <button class="btn" id="joinBtn" type="submit">Join</button>
           </div>
+          <p id="joinNote" role="alert"></p>
         </form>
       </div>
       <form id="localSetup" hidden>
@@ -146,28 +147,33 @@
     <div id="handoffSummary"></div>
   </section>
 
-  <section class="screen panel" id="screen-lobby" hidden>
+  <section class="screen panel" id="screen-lobby" hidden aria-labelledby="roomTitle">
     <div class="lobby-invite">
-      <h2>Room code</h2>
-      <div class="room-code" id="roomCode">····</div>
-      <label for="shareLink">Invite friends</label>
-      <div class="field-row">
-        <input id="shareLink" readonly>
+      <h2 id="roomTitle" tabindex="-1" aria-describedby="roomCode">Room code</h2>
+      <button type="button" id="copyCodeBtn">
+        <span class="room-code" id="roomCode">····</span>
+        <span id="copyCodeLabel">Copy code</span>
+      </button>
+      <div class="invite-actions">
         <button class="btn" id="copyLinkBtn" type="button">Copy link</button>
+        <button class="btn ghost" id="shareBtn" type="button" hidden>Share</button>
       </div>
+      <p id="roomFull" hidden>All five seats are taken.</p>
+      <p id="copyNote" role="status"></p>
+      <input id="shareLink" aria-label="Invite link" readonly hidden>
     </div>
     <div class="lobby-seats">
       <h3>At the table <span id="roomCount"></span></h3>
-      <ul class="member-list" id="memberList"></ul>
+      <ul class="member-list" id="memberList" aria-label="Players who joined" aria-live="polite"></ul>
       <div id="hostControls" hidden>
         <div class="field-row">
-          <label for="roomBots">Add bots</label>
+          <label for="roomBots"><svg class="icon" aria-hidden="true"><use href="/icons.svg#bot"/></svg>Add bots</label>
           <select id="roomBots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
         </div>
-        <p id="startHint"></p>
+        <p id="startHint" role="status"></p>
         <button class="btn primary big" id="startBtn" type="button">Start the Tribunal</button>
       </div>
-      <p id="lobbyWaiting">Waiting for the host to start…</p>
+      <p id="lobbyWaiting" role="status">Waiting for the host to start…</p>
     </div>
   </section>
 
@@ -244,6 +250,6 @@
 <div class="toast" id="toast" role="alert" hidden></div>
 <div class="visually-hidden" id="srLive" aria-live="polite"></div>
 
-<script type="module" src="/app.js?v=20261220k"></script>
+<script type="module" src="/app.js?v=20261220l"></script>
 </body>
 </html>
