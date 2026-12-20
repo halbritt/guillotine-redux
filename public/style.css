@@ -397,6 +397,7 @@ h1 img { width: 46%; height: auto; margin: 0 auto -.9%; }
 }
 #roomTitle::before, #roomTitle::after { content: ""; height: 1px; background-color: #e0c38795; flex: 1; }
 #copyCodeBtn {
+  min-height: 44px;
   display: grid; justify-items: center; width: 100%; border-radius: .45rem;
   margin-top: .5rem; padding-block: .15rem .38rem; gap: .42rem;
 }
