@@ -50,6 +50,13 @@ export function createTooltips(popup) {
       // A long press is never a tap, even with hints switched off.
       if (touch) held = el;
       if (!enabled) return clear();
+      // Focus can scroll a card into view. If the player scrolled away
+      // during the delay, a floating hint would cover unrelated controls.
+      if (keyboard && !touch) {
+        const box = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        if (!el.contains(hit)) return clear();
+      }
       const { label, title, text, detail } = tip.read();
       for (const [style, content] of Object.entries({ label, title, text, detail })) {
         if (!content) continue;

@@ -1,10 +1,10 @@
 // Reference material uses only the printed deck. Looking up a card must
 // work before the first deal and must never reveal another player's hand.
-import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220q';
-import { scorePublicPile } from '../shared/engine.js?v=20261220q';
+import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220r';
+import { scorePublicPile } from '../shared/engine.js?v=20261220r';
 import { portraits } from '../shared/portraits.js';
-import { cast } from './gallery.js?v=20261220q';
-import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220q';
+import { cast } from './gallery.js?v=20261220r';
+import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220r';
 
 const security = NOBLES.filter(c => c.pts === 'guards');
 const normalize = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
@@ -111,7 +111,7 @@ const controls = `<p>Scroll sideways through the line and your hand. On a small 
       ['M', 'Mute or unmute sound effects.'],
     ].map(([key, text]) => `<div><dt><kbd>${key}</kbd></dt><dd>${text}</dd></div>`).join('')}
   </dl>
-  <p><strong>Reorder</strong> by tapping a figure to pick it up, then tapping a new spot. With the keyboard, press Space to pick up, ← or → to move, then Space to drop. Review the order and confirm.</p>`;
+  <p><strong>Reorder</strong> with the numbered portraits. Tap a figure, then its new spot. You can also press its number, then the number of its new spot. Space picks up a figure, ← or → moves it and Space drops it. Review the order and confirm.</p>`;
 
 const cards = `<div class="guide-search">
     <label>${icon('search')}<input type="search" id="guideSearch" placeholder="Name, title or effect" aria-label="Find a card" autocomplete="off" spellcheck="false"></label>

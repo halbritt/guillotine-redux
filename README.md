@@ -59,7 +59,7 @@ Use **1–9** to pick a trick or a numbered card when the game asks
 you to choose. Your pick stays marked until you confirm or cancel.
 Use **S** to skip, arrow keys to move focus,
 **Enter** to activate and **Esc** to dismiss a tip or cancel a move.
-**Space** picks up and drops a card during a reorder. Open Help with
+Open Help with
 **H** or **?**, the Log with **L**, and Settings with **,**. Scroll the
 hand and line sideways on smaller screens or use the arrow buttons.
 **Front** returns to the next figure. Tap the line count or press **Q**
@@ -68,6 +68,11 @@ that card without making a move. Tap the day to check the decks and read
 discarded tricks. Tap a score to see which figures, sets and face-up
 tricks count toward it. The arrows switch between players. From Day 2,
 the score sheet also shows how many points each day added or cost you.
+
+With **Opinionated Moderators**, tap a numbered portrait and then its
+new position. You can also press the two position numbers. **Space**
+picks up or drops a figure, and the arrows move it. **Review order**
+shows your proposed line before you confirm.
 
 Tap **Your hand** or press **A** to see all your tricks in order. On
 small screens, **Hand** in the top bar opens the same list without

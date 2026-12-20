@@ -1,23 +1,23 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220q';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220q';
-import { botStep } from '/shared/ai.js?v=20261220q';
-import { actingSeat, advanceBots } from './pace.js?v=20261220q';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220q';
+import { createTutorial } from '/shared/tutorial.js?v=20261220r';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220r';
+import { botStep } from '/shared/ai.js?v=20261220r';
+import { actingSeat, advanceBots } from './pace.js?v=20261220r';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220r';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220q';
-import { createTooltips } from './tooltips.js?v=20261220q';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220q';
-import { reviewMarkup } from './confirmation.js?v=20261220q';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220q';
-import { openGuide } from './guide.js?v=20261220q';
-import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220q';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220q';
-import { createSeatBar, playerName } from './players.js?v=20261220q';
-import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220q';
-import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220q';
-import { createReader } from './reader.js?v=20261220q';
-import { setupGallery } from './gallery.js?v=20261220q';
+import { createSounds, turnSounds } from './sounds.js?v=20261220r';
+import { createTooltips } from './tooltips.js?v=20261220r';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220r';
+import { reviewMarkup } from './confirmation.js?v=20261220r';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220r';
+import { openGuide } from './guide.js?v=20261220r';
+import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220r';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220r';
+import { createSeatBar, playerName } from './players.js?v=20261220r';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220r';
+import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220r';
+import { createReader } from './reader.js?v=20261220r';
+import { setupGallery } from './gallery.js?v=20261220r';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -509,6 +509,57 @@ function moveHeldCard(to) {
   }
 }
 
+// The numbered portraits and the full line edit the same preview.
+function focusOrder(uid, inStrip) {
+  const row = $('#line');
+  const card = [...row.children].find(el => el.dataset.card === uid);
+  if (!inStrip) return focusElement(card);
+  revealInRow(row, card);
+  rememberLinePosition();
+  focusElement($(`#orderStrip [data-place="${sel.order.indexOf(uid) + 1}"]`));
+}
+
+function placeFigure(uid, inStrip = false) {
+  const at = sel.order.indexOf(uid);
+  if (at < 0) { fail('Only numbered figures may change places. Choose one of those or press Escape.'); return; }
+  const moving = sel.lifted || uid;
+  if (sel.lifted) {
+    moveHeldCard(at);
+    sel.lifted = null;
+  } else sel.lifted = uid;
+  render();
+  focusOrder(moving, inStrip);
+}
+
+function orderStrip() {
+  const strip = document.createElement('div');
+  strip.id = 'orderStrip';
+  strip.setAttribute('role', 'group');
+  strip.setAttribute('aria-label', 'Arrange figures, front on the right');
+  const cards = previewOrder().slice(0, sel.order.length);
+  const moving = cards.find(card => card.uid === sel.lifted);
+  cards.forEach((card, i) => {
+    const button = document.createElement('button');
+    const number = i + 1;
+    const position = i ? String(number) : '1, front';
+    const prompt = moving
+      ? `Place ${moving.name} at position ${position}.${moving === card ? '' : ' Currently ' + card.name + '.'}`
+      : `Pick up ${card.name}, position ${position}.`;
+    button.type = 'button';
+    button.dataset.place = number;
+    button.dataset.focus = card.uid;
+    button.setAttribute('aria-label', prompt);
+    button.setAttribute('aria-keyshortcuts', String(number));
+    button.setAttribute('aria-pressed', String(moving === card));
+    button.innerHTML = `<img width="44" height="44" alt="" src="${portraits[card.uid.slice(2)].src}">
+      <span>${i ? '#' + number : '1 · Front'}</span>`;
+    tips.bind(button, { title: card.name, text: prompt, detail: `${number} · Position from the front` });
+    button.onclick = () => placeFigure(card.uid, true);
+    strip.prepend(button);
+  });
+  return strip;
+}
+
 // A resize can arrive before the scroll event from a jump, an arrow key
 // or the Front button. Record programmatic navigation immediately.
 function rememberLinePosition() {
@@ -742,6 +793,7 @@ function render() {
       marker.className = 'order-slot';
       marker.textContent = `#${orderSlot + 1}`;
       elx.append(marker);
+      elx.setAttribute('aria-pressed', String(sel.lifted === c.uid));
       elx.setAttribute('aria-label', elx.getAttribute('aria-label') + ` New position ${orderSlot + 1}.`);
     }
     if (isFront) {
@@ -833,7 +885,7 @@ function renderHand(v) {
         focusTarget();
       },
     });
-    if (position <= 9) button.querySelector('.cat').dataset.position = position;
+    if (position <= 9 && !sel?.order) button.querySelector('.cat').dataset.position = position;
     if (fresh) {
       button.insertAdjacentHTML('beforeend', '<span class="fresh-tag">New</span>');
       button.setAttribute('aria-label', 'New. ' + button.getAttribute('aria-label'));
@@ -844,7 +896,7 @@ function renderHand(v) {
   else if (hold) $('#handCue').innerHTML = icon('lock') + esc(hold.label);
   else if (discarding) $('#handCue').textContent = 'Discard 1';
   else {
-    const shortcut = available ? '<span> · Press 1–9 to select</span>' : '';
+    const shortcut = available && !sel?.order ? '<span> · Press 1–9 to select</span>' : '';
     $('#handCue').innerHTML = `${available} playable${shortcut}`;
   }
   if (freshTricks.size) {
@@ -854,21 +906,7 @@ function renderHand(v) {
 
 function nobleClicked(c, el) {
   if (!sel) { if (myTurn() && c.uid === view.line[0]?.uid) offerCollect(); else inspect(c, el); return; }
-  if (sel.effect === 'rearrange4') {
-    const at = sel.order.indexOf(c.uid);
-    if (at < 0) { fail('Only numbered figures may change places. Choose one of those or press Escape.'); return; }
-    if (sel.lifted) {
-      const dropped = sel.lifted;
-      moveHeldCard(at);
-      sel.lifted = null;
-      render();
-      focusElement([...$('#line').children].find(b => b.dataset.card === dropped));
-    } else {
-      sel.lifted = c.uid;
-      render();
-    }
-    return;
-  }
+  if (sel.order) { placeFigure(c.uid); return; }
   if (NEED_NOBLE.includes(sel.effect)) {
     if (!nobleLegal(c)) { fail('Choose a highlighted figure or press Escape to cancel.'); return; }
     sounds.play('pick');
@@ -1282,9 +1320,10 @@ function renderControls(v) {
           () => ({ title: c.name, text: c.text, detail: c.effect === 'toFront' ? movementTip(c, line[at]) : '' })));
       }
     } else if (sel.effect === 'rearrange4') {
-      if (!sel.lifted) box.append(btn('Review order', 'primary', () => playSel({ order: [...sel.order] }),
-        () => ({ title: 'Review order', text: 'Check the new line before confirming.', detail: collectionTip(previewOrder()) })));
-      else box.append(Object.assign(document.createElement('span'), { textContent: 'Choose a position to drop the card.' }));
+      const review = btn('Review order', 'primary', () => playSel({ order: [...sel.order] }),
+        () => ({ title: 'Review order', text: 'Check the new line before confirming.', detail: collectionTip(previewOrder()) }));
+      review.disabled = !!sel.lifted;
+      box.append(orderStrip(), review);
     } else if (sel.effect === 'takeDiscard') {
       if (!v.actionDiscard.length) box.textContent = 'The discard pile is empty — nothing to leak yet.';
       for (const dc of v.actionDiscard) {
@@ -1340,14 +1379,16 @@ function renderHints(v) {
     else if (NEED_PLAYER.includes(sel.effect)) main = $('#seatNav').hidden
       ? `${c.name} · Choose a highlighted player.`
       : `${c.name} · Pick a marked score, then choose Target.`;
-    else if (sel.order) main = sel.lifted
-      ? 'Choose a numbered position, or move with ← → and press Space to drop.'
-      : 'Pick up a numbered figure with a tap or Space. Review order when ready.';
-    else if (sel.effect === 'twist') main = 'Choose a gold face-up badge to discard it.';
+    else if (sel.order) {
+      const moving = actionLine().find(card => card.uid === sel.lifted);
+      main = moving ? `Place ${moving.name}` : `Arrange the first ${sel.order.length} figures`;
+      extra = moving ? `Tap a spot, press 1–${sel.order.length} or use ← → and Space.`
+        : `Tap a portrait or press 1–${sel.order.length} to pick it up.`;
+    } else if (sel.effect === 'twist') main = 'Choose a gold face-up badge to discard it.';
     else if (sel.effect === 'clerical') main = sel.mine ? 'Pick a rival’s figure to receive.' : 'Pick a figure from your own pile to trade.';
     else if (sel.effect === 'takeDiscard') main = 'Pick a discarded Action card.';
     else main = `${c.name} · Choose Play to review.`;
-    extra = (spyMoves(view) ? 'Preview after Erik Prince slips to the back. ' : '') + c.text;
+    extra = (spyMoves(view) ? 'Preview after Erik Prince slips to the back. ' : '') + (extra || c.text);
   } else if (v.current !== v.you) main = `${current}’s turn`;
   else if (v.phase === 'action' && v.actionsLeft <= 0) main = 'Embargoed. Skip the Action step and depose.';
   else if (v.phase === 'action' && front?.uid.startsWith('n:judge')) main = 'Unpopular Judge blocks the Action step. Depose the Judge.';
@@ -2111,6 +2152,11 @@ document.addEventListener('keydown', (e) => {
   if (key === 'a') { e.preventDefault(); openHandList(); return; }
   if (key === 'q') { e.preventDefault(); openLineIndex(); return; }
   if (/^[1-9]$/.test(key)) {
+    if (sel?.order) {
+      e.preventDefault();
+      if (!e.repeat) $(`#orderStrip [data-place="${key}"]`)?.click();
+      return;
+    }
     const row = $('#choice .pile-row') || $('#hand');
     const selected = row.querySelectorAll('button')[Number(key) - 1];
     focusElement(selected);
@@ -2119,19 +2165,19 @@ document.addEventListener('keydown', (e) => {
   }
   if (key === 's' && myTurn() && view.phase === 'action' && !sel) { $('#controls button')?.click(); return; }
   if (key === 'arrowleft' || key === 'arrowright') {
-    const group = e.target.closest('#hand, #line, #players, #choice, #controls');
+    const group = e.target.closest('#hand, #line, #players, #choice, #orderStrip, #controls');
     if (!group) return;
     const legal = [...group.querySelectorAll('.targetable')].filter(x => x.matches('button, [role="button"]'));
-    const cards = (sel || view.pendingChoice?.yours) && legal.length ? legal : [...group.querySelectorAll('button')];
+    const cards = (sel || view.pendingChoice?.yours) && legal.length ? legal : [...group.querySelectorAll('button:enabled')];
     if (!cards.length) return;
     const offset = key === 'arrowleft' ? -1 : 1;
     const index = cards.indexOf(e.target);
     e.preventDefault();
-    if (sel?.lifted && group.id === 'line') {
+    if (sel?.lifted && (group.id === 'line' || group.id === 'orderStrip')) {
       const idx = sel.order.indexOf(sel.lifted);
       moveHeldCard(idx - offset); // the front is on the right
       render();
-      focusElement([...$('#line').children].find(b => b.dataset.card === sel.lifted));
+      focusOrder(sel.lifted, group.id === 'orderStrip');
       announce(`Position ${sel.order.indexOf(sel.lifted) + 1} from front. Space to drop.`);
       return;
     }

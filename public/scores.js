@@ -1,8 +1,8 @@
 // The engine has already valued each card. Group those public values for
 // display so exchanges, returned cards and other players' piles agree.
-import { CATEGORIES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220q';
+import { CATEGORIES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220r';
 import { portraits } from '../shared/portraits.js';
-import { chain, esc, glyph, icon, signed, symbols } from './ui.js?v=20261220q';
+import { chain, esc, glyph, icon, signed, symbols } from './ui.js?v=20261220r';
 
 const info = c => NOBLE_BY_ID[c.uid.slice(2)];
 const points = n => `${n} point${Math.abs(n) === 1 ? '' : 's'}`;

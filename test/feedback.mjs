@@ -182,6 +182,32 @@ async function desktop() {
   await p.close();
 }
 
+async function scrollPastHint() {
+  const p = await browser.newPage({ viewport: { width: 844, height: 390 } });
+  p.on('pageerror', e => errors.push(e.message));
+  const start = 2147483647 + 72;
+  await p.clock.install({ time: new Date(start - 60000) });
+  await p.goto(url);
+  await p.clock.pauseAt(new Date(start));
+  await p.selectOption('#botCount', '1');
+  await p.click('#soloBtn');
+  // Focus returns to the selected trick when a move is canceled. Allow
+  // that automatic scroll, then test scrolling back to the line ourselves.
+  for (const scroll of [false, true]) {
+    await p.keyboard.press('3');
+    await p.keyboard.press('Escape');
+    await p.clock.runFor(32);
+    assert.ok(await p.isVisible('#hand .card:focus'));
+    if (scroll) await p.evaluate(() => window.scrollTo(0, 0));
+    await p.clock.runFor(300);
+    assert.equal(await p.isVisible('#tableTip'), !scroll);
+    const description = await p.locator('#hand .card:focus').getAttribute('aria-describedby');
+    assert.equal((description || '').includes('tableTip'), !scroll);
+    if (!scroll) await p.keyboard.press('Escape');
+  }
+  await p.close();
+}
+
 async function touch() {
   const p = await table(390);
   const tap = selector => p.locator(selector).first().tap();
@@ -367,6 +393,7 @@ async function online() {
 try {
   browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
   await desktop();
+  await scrollPastHint();
   await touch();
   await online();
   await scoring();

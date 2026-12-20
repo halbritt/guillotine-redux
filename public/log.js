@@ -1,8 +1,8 @@
 // The same public history is available to each seat. Use the annotations
 // from the move itself, even if the line or the value of a set has changed.
-import { ACTION_BY_ID, NOBLE_BY_ID } from '../shared/cards.js?v=20261220q';
+import { ACTION_BY_ID, NOBLE_BY_ID } from '../shared/cards.js?v=20261220r';
 import { portraits } from '../shared/portraits.js';
-import { esc, icon, signed, trickType } from './ui.js?v=20261220q';
+import { esc, icon, signed, trickType } from './ui.js?v=20261220r';
 
 export const logPanel = `<div class="guide-nav" id="logFilters" role="group" aria-label="Show events">
     <button type="button" data-filter="all" aria-pressed="true">All</button>

@@ -1086,7 +1086,7 @@ body[data-screen="game"] footer { display: none; }
   background: #172c45; color: white; font: 800 .74rem/1.22 var(--sans); z-index: 2;
   width: max-content; white-space: nowrap; border-radius: 4px; padding: .18rem .55rem; box-shadow: 0 1px 4px #0004;
 }
-.line .order-slot { border: 1px solid var(--gold); }
+.line .order-slot { top: -1.29rem; padding-block: .1rem; border: 1px solid var(--gold); }
 .line-empty, .hand-empty { margin-inline: auto; padding: 2rem 1rem; color: var(--quiet); }
 
 /* Decision, review and commit */
@@ -1740,6 +1740,34 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
   .controls { gap: .45rem; }
   #screen-game .controls .btn { min-height: 44px; font-size: .94rem; padding: .5rem .67rem; }
   #screen-game .controls .btn.big { flex-basis: auto; }
+}
+
+/* Keep all four positions visible when the full-size figures need to scroll. */
+.turn-bar:has(#orderStrip) .hint { display: block; }
+.line:has(.order-slot) { padding-top: 1.48rem; }
+#orderStrip { display: flex; gap: .46rem; justify-content: center; }
+#orderStrip button {
+  display: grid; justify-items: center; gap: .1rem; border-radius: 7px;
+  background: #194239; border: 1px solid #80a396; width: 3.9rem; padding: .19rem;
+  font-size: .81rem; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums;
+}
+#orderStrip img { border-radius: 4px; display: block; width: 2.75rem; height: 2.75rem; }
+#orderStrip [data-place="1"] { border-color: var(--gold); color: var(--gold); }
+#orderStrip button:hover { background: #2c5e50; }
+#orderStrip button[aria-pressed="true"] {
+  color: var(--ink); background: var(--gold); border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+#screen-game #orderStrip button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.line .selected .order-slot { border-color: var(--ink); color: var(--ink); background: var(--gold); }
+@media (max-width: 1030px) {
+  .turn-bar:has(#orderStrip) .hint-bar { flex-basis: 100%; }
+  #controls:has(#orderStrip) { flex-grow: 1; justify-content: center; }
+  #orderStrip { margin-right: auto; }
+}
+@media (max-width: 660px) {
+  #orderStrip { flex-basis: 100%; gap: .3rem; }
+  #controls:has(#orderStrip) .btn { flex: 1; }
 }
 
 /* Increase the type and the space it needs together. Horizontal navigation
