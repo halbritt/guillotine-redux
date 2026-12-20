@@ -1209,7 +1209,7 @@ kbd {
   padding: .09rem .4rem; min-width: 1.5rem; white-space: nowrap;
 }
 #choice:has(.selected) .card:not(.selected) { outline: none; background: #e6e4d6; }
-.choice-key:empty, #choice:has(.selected) .card:not(.selected) .choice-key,
+#choice:has(.selected) .card:not(.selected) .choice-key,
 #screen-game:has(#choice .choice-key) #hand [data-position]::after { display: none; }
 @media (min-width: 800px) {
   .choice-bar:has(.pile-row) {
@@ -1337,24 +1337,25 @@ kbd {
 #handIndex:hover:enabled { background-color: #0619164a; }
 #handIndex .icon { color: var(--gold); width: 1rem; }
 #handCue .icon { width: 1rem; height: 1rem; display: inline-block; vertical-align: text-bottom; margin-right: .34rem; }
-.modal-card[data-panel="hand"] {
+.modal-card:is([data-panel="hand"], [data-panel="discards"]) {
   display: flex; flex-direction: column; width: min(100%, 36rem);
   max-height: min(92dvh, 46rem); padding-bottom: .9rem;
 }
-.modal-card[data-panel="hand"]:has(#trickFilters:not([hidden])) {
+.modal-card[data-panel="hand"]:has(#trickFilters:not([hidden])),
+.modal-card[data-panel="discards"]:has(#discardFilters:not([hidden])) {
   align-self: flex-start; margin-top: clamp(0px, 50dvh - 24rem, 10rem);
 }
-[data-panel="hand"] .modal-top { margin-bottom: .6rem; }
-[data-panel="hand"] #modalBody { display: flex; flex-direction: column; min-height: 0; }
+:is([data-panel="hand"], [data-panel="discards"]) .modal-top { margin-bottom: .6rem; }
+:is([data-panel="hand"], [data-panel="discards"]) #modalBody { display: flex; flex-direction: column; min-height: 0; }
 #handNote { color: var(--muted); font-size: .92rem; }
 #trickFilters { margin-bottom: .56rem; }
-#modalBody #trickIndex {
+#modalBody :is(#trickIndex, #discardList) {
   list-style: none; padding: .28rem; margin: -.14rem -.28rem 0; scrollbar-width: thin;
   scrollbar-color: var(--rim) transparent; overflow: auto; overscroll-behavior: contain;
   scroll-padding: .38rem;
 }
-#modalBody #trickIndex li { margin: 0; }
-#modalBody #trickIndex li + li { margin-top: .46rem; }
+#modalBody :is(#trickIndex, #discardList) li { margin: 0; }
+#modalBody :is(#trickIndex, #discardList) li + li { margin-top: .46rem; }
 .trick-row {
   display: flex; align-items: center; gap: .75rem; width: 100%; padding: .72rem;
   position: relative; border-radius: .58rem; border: 1px solid var(--cat); border-left-width: .28rem;
@@ -1892,4 +1893,45 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
   .reader { grid-template-areas: "browse browse" "face info"; grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); }
   .reader .inspect-card .card { width: 100%; }
   #inspectNav { width: min(100%, 21rem); justify-self: center; }
+}
+
+/* Keep the search field and results aligned while filtering the pile. */
+#modalBody #discardList { margin-inline: 0; }
+[data-panel="discards"] #modalBody > :not(#discardList) { flex: none; }
+#modalBody #stockLeft {
+  color: var(--muted); font-size: .88rem; margin: 0 0 .35rem;
+}
+#stockLeft strong {
+  display: inline-block; white-space: nowrap; padding: .38rem .54rem;
+  color: var(--green); border: var(--line); border-radius: .42rem; margin: 0 .26rem .25rem 0;
+  font-weight: 760; font-variant-numeric: tabular-nums;
+}
+#stockLeft strong:first-child { color: var(--red-edge); }
+#stockLeft .icon { display: inline-block; vertical-align: -.25em; margin-right: .36rem; width: 1.18rem; height: 1.18rem; }
+.discard-heading, #discardFilters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .32rem; margin-bottom: .65rem;
+}
+.discard-heading { justify-content: space-between; }
+.discard-heading strong { font: 740 1.1rem var(--serif); }
+#discardCount, #discardEmpty { font-size: .89rem; color: var(--muted); }
+#discardFilters label { position: relative; flex: 1; min-width: 0; }
+#discardFilters .icon {
+  position: absolute; top: 50%; transform: translateY(-50%); left: .67rem; color: var(--muted);
+}
+#discardSearch { width: 100%; padding-left: 2.44rem; }
+#discardSearch::-webkit-search-cancel-button { display: none; }
+#clearDiscard { color: var(--red); }
+#clearDiscard:disabled { display: none; }
+#discardList div.trick-row { background: #fffaf0; border: var(--line); }
+#discardList div.trick-row .trick-key { background: none; color: var(--cat); border: 1px solid; }
+@media (max-width: 365px) {
+  #stockLeft strong { padding-inline: .32rem; }
+  #stockLeft .icon { margin-right: .22rem; width: 1rem; }
+  #stockLeft span { display: none; }
+}
+@media (max-height: 520px) {
+  .modal-card[data-panel="discards"] { display: block; max-height: 100%; }
+  [data-panel="discards"] .modal-top { padding-block: .32rem; margin-bottom: .45rem; }
+  #modalBody #discardList { overflow: visible; }
+  #modalBody #shuffleNote { order: 1; margin-block: .5rem 0; }
 }

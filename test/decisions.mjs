@@ -371,8 +371,55 @@ try {
     assert.match(await loc('#toast').textContent(), /Locked Replies/);
     assert.equal(await loc('#hand [data-card="a:algorithm#0"] .locked').textContent(), 'Locked Replies');
     assert.equal(await page.locator('#confirmMove').count(), 0);
+
+    // Use a real discard pile, including a card whose effect matches
+    // the search even though the trick's name doesn't.
+    await start(670);
+    await click('#settingsBtn');
+    await loc('#botPace').selectOption('manual');
+    await click('#modalClose');
+    for (const step of 'tnntnntnntnnnntnn') {
+      if (step === 'n') await click('#botNext');
+      else { await click('#controls .primary'); await confirm(); }
+    }
+    const original = await names();
+    await click('#lineMeta');
+    const discarded = await page.locator('#discardList strong').allTextContents();
+    assert.equal(discarded.length, 7);
+    assert.equal(await page.locator('#discardList button').count(), 0);
+    await click('#modalClose');
+    await click('#hand [data-card="a:leaked#0"]');
+    assert.deepEqual(await page.locator('#choice .cname').allTextContents(), discarded);
+    assert.equal(await focus(), 'a:accounting#0');
+    assert.equal(await page.locator('#hand [data-position]').count(), 0);
+    await key('7');
+    await consequence(/Lost the Congregation.*hand/);
+    await click('#controls .ghost');
+    assert.equal(await focus(), 'a:congregation-lost#0');
+    await click('#allDiscards');
+    await loc('#discardSearch').fill('no such trick');
+    assert.match(await loc('#discardEmpty').innerText(), /No tricks/);
+    await click('#clearDiscard');
+    assert.equal(await page.locator('#discardList button').count(), 7);
+    await loc('#discardSearch').fill('forward');
+    assert.deepEqual(await page.locator('#discardList .guide-meta').allTextContents(), ['Forward', 'Forward', 'Forward']);
+    await loc('#discardSearch').fill('figure exactly');
+    assert.deepEqual(await page.locator('#discardList .trick-key').allTextContents(), ['5', '6']);
+    await key('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.discard), 'a:viral#0');
+    if (touch) await click('#discardList button');
+    else await key('Enter');
+    await consequence(/Viral Thread.*hand/);
+    assert.deepEqual(await names(), original);
+    await confirm();
+    assert.deepEqual(await names(), [...original.filter(name => name !== 'Leaked from the Archive'), 'Viral Thread']);
+    assert.ok(await loc('#choice').isHidden());
+    await click('#lineMeta');
+    assert.deepEqual(await page.locator('#discardList strong').allTextContents(),
+      ['Leaked from the Archive', ...discarded.filter(name => name !== 'Viral Thread')]);
+    await click('#modalClose');
     assert.deepEqual(errors, []);
-    console.log(width, 'hands, set prices, day-end warning, gift chains, private choices, lock and keyboard passed');
+    console.log(width, 'hands, set prices, day-end warning, gift chains, private choices, discard pile, lock and keyboard passed');
     await page.close();
   }
 } finally {

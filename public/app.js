@@ -1,23 +1,24 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220r';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220r';
-import { botStep } from '/shared/ai.js?v=20261220r';
-import { actingSeat, advanceBots } from './pace.js?v=20261220r';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220r';
+import { createTutorial } from '/shared/tutorial.js?v=20261220s';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220s';
+import { botStep } from '/shared/ai.js?v=20261220s';
+import { actingSeat, advanceBots } from './pace.js?v=20261220s';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220s';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220r';
-import { createTooltips } from './tooltips.js?v=20261220r';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220r';
-import { reviewMarkup } from './confirmation.js?v=20261220r';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220r';
-import { openGuide } from './guide.js?v=20261220r';
-import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220r';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220r';
-import { createSeatBar, playerName } from './players.js?v=20261220r';
-import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220r';
-import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220r';
-import { createReader } from './reader.js?v=20261220r';
-import { setupGallery } from './gallery.js?v=20261220r';
+import { createSounds, turnSounds } from './sounds.js?v=20261220s';
+import { createTooltips } from './tooltips.js?v=20261220s';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220s';
+import { reviewMarkup } from './confirmation.js?v=20261220s';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220s';
+import { deckPanel, renderDiscards } from './discards.js?v=20261220s';
+import { openGuide } from './guide.js?v=20261220s';
+import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220s';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220s';
+import { createSeatBar, playerName } from './players.js?v=20261220s';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220s';
+import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220s';
+import { createReader } from './reader.js?v=20261220s';
+import { setupGallery } from './gallery.js?v=20261220s';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -336,6 +337,9 @@ function onView(v, baseline = false) {
     renderScore(Number($('#scoreContents').dataset.player));
   } else if ($('#trickIndex')) {
     refreshHandList();
+  } else if ($('#discardList')) {
+    if ($('#discardList[data-choose]') || v.pendingChoice?.yours) closeModal();
+    else renderDiscards(v);
   } else if ($('#figureIndex')) {
     renderLineIndex();
   } else if ($('.proceedings')) {
@@ -490,7 +494,7 @@ document.addEventListener('focusin', ({ target }) => {
 function focusTarget() {
   if (!sel) return;
   const targets = [...document.querySelectorAll('#line .targetable')];
-  const target = targets.at(-1) || $('#players button.targetable') || $('#controls button');
+  const target = targets.at(-1) || $('#players button.targetable') || $('#choice .card') || $('#controls button');
   focusElement(target);
 }
 
@@ -865,6 +869,7 @@ function renderHand(v) {
     return;
   }
   const { cards, hold, discarding, available } = handFor(v, tutorial, freshTricks);
+  const shortcuts = !sel?.order && sel?.effect !== 'takeDiscard';
   for (const { card: c, block, position, fresh } of cards) {
     const button = cardEl(c, {
       targetable: !block,
@@ -885,7 +890,7 @@ function renderHand(v) {
         focusTarget();
       },
     });
-    if (position <= 9 && !sel?.order) button.querySelector('.cat').dataset.position = position;
+    if (position <= 9 && shortcuts) button.querySelector('.cat').dataset.position = position;
     if (fresh) {
       button.insertAdjacentHTML('beforeend', '<span class="fresh-tag">New</span>');
       button.setAttribute('aria-label', 'New. ' + button.getAttribute('aria-label'));
@@ -896,7 +901,7 @@ function renderHand(v) {
   else if (hold) $('#handCue').innerHTML = icon('lock') + esc(hold.label);
   else if (discarding) $('#handCue').textContent = 'Discard 1';
   else {
-    const shortcut = available && !sel?.order ? '<span> · Press 1–9 to select</span>' : '';
+    const shortcut = available && shortcuts ? '<span> · Press 1–9 to select</span>' : '';
     $('#handCue').innerHTML = `${available} playable${shortcut}`;
   }
   if (freshTricks.size) {
@@ -985,7 +990,8 @@ function cardTip(c, el) {
     };
   }
   let detail;
-  if (el.closest('#choice')) detail = 'Choose this card to remove it from the rival’s hand.';
+  if (el.closest('#choice')) detail = sel?.effect === 'takeDiscard'
+    ? 'Add this discarded trick to your hand.' : 'Choose this card to remove it from the rival’s hand.';
   else if (view.pendingChoice?.yours && view.pendingChoice.type === 'discardAction') detail = 'Choose this card to discard it.';
   else if (sel?.uid === c.uid) detail = 'Selected. Choose it again to cancel.';
   else detail = handFor(view, tutorial).cards.find(item => item.card.uid === c.uid)?.block?.reason || (NEED_NOBLE.includes(c.effect) ? 'Choose a highlighted figure in the line.'
@@ -1054,7 +1060,8 @@ function playSel(payload) {
     consequence = `Discard ${target.name}’s ${removed.name}. ` +
       scoreChange(target, { faceups: target.faceups.filter(c => c !== removed) });
   } else if (card.effect === 'takeDiscard') {
-    consequence = `Take ${view.actionDiscard.find(c => c.uid === payload.card).name} from the discard pile.`;
+    const chosen = view.actionDiscard.find(c => c.uid === payload.card);
+    consequence = `Add ${chosen.name} to your hand for later. Its effect won’t play now.`;
   } else if (card.effect === 'missed') {
     const last = target.pile.find(c => c.uid === target.lastCollected);
     review.figure = last;
@@ -1121,10 +1128,9 @@ function showChoiceRow(box, title, instruction, options, pick) {
         pick(option);
       },
     });
-    if (index < 9) {
-      badge.textContent = index + 1;
-      card.setAttribute('aria-keyshortcuts', badge.textContent);
-    }
+    badge.textContent = index + 1;
+    card.setAttribute('aria-description', `Choice ${index + 1} of ${options.length}.`);
+    if (index < 9) card.setAttribute('aria-keyshortcuts', badge.textContent);
     card.append(badge);
     row.append(card);
   }
@@ -1175,6 +1181,12 @@ function renderChoice(v) {
   const box = $('#choice');
   const c = v.pendingChoice;
   box.innerHTML = '';
+  if (!c && sel?.effect === 'takeDiscard') {
+    box.hidden = false;
+    const prompt = 'Choose a trick to keep for later.' + (v.actionDiscard.length > 1 ? ' Newest first.' : '');
+    showChoiceRow(box, sel.card.name, prompt, [...v.actionDiscard].reverse(), card => playSel({ card: card.uid }));
+    return;
+  }
   if (!c) { box.hidden = true; return; }
   box.hidden = false;
   const who = v.players[c.player]?.name;
@@ -1325,10 +1337,11 @@ function renderControls(v) {
       review.disabled = !!sel.lifted;
       box.append(orderStrip(), review);
     } else if (sel.effect === 'takeDiscard') {
-      if (!v.actionDiscard.length) box.textContent = 'The discard pile is empty — nothing to leak yet.';
-      for (const dc of v.actionDiscard) {
-        box.append(btn('Take: ' + dc.name, '', () => playSel({ card: dc.uid }), { title: dc.name, text: dc.text }));
-      }
+      const browse = btn(`All discards · ${v.actionDiscard.length}`, 'primary', () => openDecks(true),
+        { title: 'All discards', text: 'Read every discarded trick in a list and choose one to review.' });
+      browse.setAttribute('aria-haspopup', 'dialog');
+      browse.id = 'allDiscards';
+      box.append(browse);
     } else if (NEED_NOBLE.includes(sel.effect) && !v.line.some((n) => nobleLegal(n))) {
       box.append(Object.assign(document.createElement('span'), { textContent: `No legal target for ${c.name} in the line right now — Cancel and depose instead.` }));
     } else if (!NEED_NOBLE.includes(sel.effect) && !NEED_PLAYER.includes(sel.effect)
@@ -1386,7 +1399,10 @@ function renderHints(v) {
         : `Tap a portrait or press 1–${sel.order.length} to pick it up.`;
     } else if (sel.effect === 'twist') main = 'Choose a gold face-up badge to discard it.';
     else if (sel.effect === 'clerical') main = sel.mine ? 'Pick a rival’s figure to receive.' : 'Pick a figure from your own pile to trade.';
-    else if (sel.effect === 'takeDiscard') main = 'Pick a discarded Action card.';
+    else if (sel.effect === 'takeDiscard') {
+      main = 'Pick a discard to review.';
+      extra = v.actionDiscard.length > 3 ? 'Search All discards by name or effect.' : 'The trick goes into your hand.';
+    }
     else main = `${c.name} · Choose Play to review.`;
     extra = (spyMoves(view) ? 'Preview after Erik Prince slips to the back. ' : '') + (extra || c.text);
   } else if (v.current !== v.you) main = `${current}’s turn`;
@@ -1797,18 +1813,42 @@ tips.bind($('#lineIndex'), {
   title: 'See the whole line', text: 'Browse from the front and jump to a figure without playing a move.', detail: 'Q · View line',
 });
 
-function openDecks() {
+function openDecks(choosing = false) {
   if (!view) return;
-  const discards = [...view.actionDiscard].reverse();
-  openModal(`<p>There are <strong>${view.nobleDeck} figures</strong> and <strong>${view.actionDeck} tricks</strong> left to draw.</p>
-    <h3>Discarded tricks · ${discards.length}</h3>
-    <p>When the Action deck runs out, the discards get shuffled back in.</p>
-    ${discards.map(c => `<details class="breakdown"><summary>${esc(c.name)}</summary><p>${esc(c.text)}</p></details>`).join('')}`,
-    'Decks and discards');
+  openModal(deckPanel(choosing), choosing ? 'Choose a discard' : 'Decks and discards', 'discards');
+  const list = $('#discardList');
+  const input = $('#discardSearch');
+  renderDiscards(view);
+  input.oninput = () => {
+    renderDiscards(view);
+    list.scrollTop = 0;
+  };
+  $('#clearDiscard').onclick = () => {
+    input.value = '';
+    input.oninput();
+    input.focus();
+  };
+  if (!choosing) return;
+  input.onkeydown = e => {
+    if (e.key !== 'ArrowDown' || e.altKey || e.ctrlKey || e.metaKey) return;
+    const first = list.querySelector('button');
+    if (!first) return;
+    e.preventDefault();
+    focusElement(first);
+  };
+  list.onkeydown = browseList;
+  list.onclick = e => {
+    const pick = e.target.closest('[data-discard]');
+    if (!pick || sel?.effect !== 'takeDiscard' || confirmation) return;
+    const card = [...$('#choice .pile-row').children].find(el => el.dataset.card === pick.dataset.discard);
+    if (!card) return;
+    closeModal();
+    card.click();
+  };
 }
 for (const id of ['lineMeta', 'decks']) {
   const button = $('#' + id);
-  button.onclick = openDecks;
+  button.onclick = () => openDecks();
   tips.bind(button, { title: 'Decks and discards', text: 'Check both decks and read the discarded tricks.' });
 }
 function resizeCards(large) {

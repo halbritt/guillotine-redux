@@ -74,6 +74,12 @@ new position. You can also press the two position numbers. **Space**
 picks up or drops a figure, and the arrows move it. **Review order**
 shows your proposed line before you confirm.
 
+With **Leaked from the Archive**, choose a numbered trick from the
+discard pile or open **All discards**. The newest card comes first.
+With four or more discards you can search by name, type or effect.
+Use **↓** to move from the search box to the first match. The trick
+joins your hand when you confirm. Its effect waits until you play it.
+
 Tap **Your hand** or press **A** to see all your tricks in order. On
 small screens, **Hand** in the top bar opens the same list without
 scrolling. Each blocked card explains why. Use **Playable** to narrow

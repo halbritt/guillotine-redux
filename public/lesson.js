@@ -1,5 +1,5 @@
 import { portraits } from '../shared/portraits.js';
-import { esc, icon } from './ui.js?v=20261220r';
+import { esc, icon } from './ui.js?v=20261220s';
 
 // The practice deal has three human turns. Derive the lesson from the public
 // pile and the current selection so Cancel always goes back to the right cue.

@@ -1,5 +1,5 @@
 import { portraits } from '../shared/portraits.js';
-import { esc, icon } from './ui.js?v=20261220r';
+import { esc, icon } from './ui.js?v=20261220s';
 
 const $ = selector => document.querySelector(selector);
 const panel = `<div class="reader">

@@ -224,6 +224,34 @@ try {
     await press(host.locator('#homeBtn'));
     await press(host.locator('#leaveConfirm'));
 
+    // Keep the public pile open on one client as cards enter and leave it.
+    await deal(167);
+    await press(guest.locator('#lineMeta'));
+    await guest.locator('#discardEmpty').waitFor();
+    await press(host.locator('#hand [data-card="a:algorithm#0"]'));
+    await press(host.locator('#controls .primary'));
+    await confirm(host);
+    await guest.locator('#discardList strong', { hasText: 'Algorithm Update' }).waitFor();
+    assert.equal(await guest.locator('#discardList button').count(), 0);
+    await press(guest.locator('#modalClose'));
+    await press(host.locator('#controls .primary'));
+    await confirm(host);
+    await guest.locator('#hand [data-card="a:leaked#0"].targetable').waitFor();
+    await press(host.locator('#lineMeta'));
+    await press(guest.locator('#hand [data-card="a:leaked#0"]'));
+    await press(guest.locator('#allDiscards'));
+    await press(guest.locator('#discardList button'));
+    assert.equal(await host.locator('#discardList strong').innerText(), 'Algorithm Update');
+    await confirm(guest);
+    await host.locator('#discardList strong', { hasText: 'Leaked from the Archive' }).waitFor();
+    await guest.locator('#hand [data-card="a:algorithm#0"]').waitFor();
+    assert.equal(await host.locator('#discardList .trick-row').count(), 1);
+    await press(host.locator('#modalClose'));
+    for (const p of [guest, host]) {
+      await press(p.locator('#homeBtn'));
+      await press(p.locator('#leaveConfirm'));
+    }
+
     await deal(10);
     await press(host.locator('#hand [data-card="a:locked#0"]'));
     await press(host.locator('[data-seat="1"] .target-player'));
@@ -272,7 +300,7 @@ try {
     assert.equal(await host.evaluate(() => 'gr-room' in sessionStorage), false);
     assert.deepEqual(errors, []);
     await host.close();
-    console.log(`${width}×844: online targets, confirmation, interrupt ${touch ? 'pass' : 'play'}, refresh, resume and rescue passed`);
+    console.log(`${width}×844: online targets, discards, confirmation, interrupt ${touch ? 'pass' : 'play'}, refresh, resume and rescue passed`);
   }
 } finally {
   await browser?.close();
