@@ -1,16 +1,17 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220e';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220e';
-import { botStep } from '/shared/ai.js?v=20261220e';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220e';
+import { createTutorial } from '/shared/tutorial.js?v=20261220f';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220f';
+import { botStep } from '/shared/ai.js?v=20261220f';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220f';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220e';
-import { createTooltips } from './tooltips.js?v=20261220e';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220e';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220e';
-import { openGuide } from './guide.js?v=20261220e';
-import { eventText, logPanel, renderLog } from './log.js?v=20261220e';
-import { setupGallery } from './gallery.js?v=20261220e';
+import { createSounds, turnSounds } from './sounds.js?v=20261220f';
+import { createTooltips } from './tooltips.js?v=20261220f';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220f';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220f';
+import { openGuide } from './guide.js?v=20261220f';
+import { eventText, logPanel, renderLog } from './log.js?v=20261220f';
+import { createSeatBar, playerName } from './players.js?v=20261220f';
+import { setupGallery } from './gallery.js?v=20261220f';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -432,13 +433,16 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
 // to find its successor if a bot or an SSE update acts under a dialog.
 const roving = new Map();
 function markFocus(el = document.activeElement) {
-  const group = el.closest('#line, #hand, #players, #choice, #controls, #coach');
-  return { el, group, uid: el.dataset.card, seat: el.closest('[data-seat]')?.dataset.seat,
+  const group = el.closest('#line, #hand, #seatNav, #players, #choice, #controls, #coach');
+  return { el, group, uid: el.dataset.card, seat: el.dataset.showSeat ?? el.closest('[data-seat]')?.dataset.seat,
     role: el.dataset.focus, text: el.matches('button') ? el.textContent : '' };
 }
 
 function focusElement(el, scroll = true) {
-  if (!el || el.closest('[hidden], [inert]')) return;
+  if (!el || el.closest('[inert]')) return;
+  const chip = el.closest('.player-chip');
+  if (chip) seats.show(Number(chip.dataset.seat));
+  if (el.closest('[hidden]')) return;
   el.focus({ preventScroll: true });
   if (!scroll) return;
   el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
@@ -458,11 +462,13 @@ function restoreFocus(mark, scroll = true) {
   }
   const candidates = [...(group?.querySelectorAll('button') || [])];
   const match = candidates.find(b => {
+    if (b.dataset.showSeat != null) return b.dataset.showSeat === seat;
     if (seat !== b.closest('[data-seat]')?.dataset.seat) return false;
     if (uid) return b.dataset.card === uid;
     return role ? b.dataset.focus === role : b.textContent === text;
   });
   const fallback = decisionTarget() || $('#controls .primary, #line .front, #hand button') || $('#helpBtn');
+  if (match?.dataset.showSeat != null) seats.show(Number(match.dataset.showSeat));
   focusElement(match || candidates.find(b => b.tabIndex === 0) || fallback, scroll);
 }
 
@@ -548,6 +554,7 @@ $('#frontBtn').onclick = () => {
 };
 
 let renderedVersion;
+const seats = createSeatBar($('#players'), $('#seatNav'));
 
 function render() {
   if (!view) return;
@@ -575,7 +582,7 @@ function render() {
     chip.dataset.seat = i;
     chip.className = 'player-chip' + (i === v.current ? ' active' : '') + (p.isYou ? ' you' : '') + (canTarget ? ' targetable' : '');
     chip.innerHTML = `<div class="seat-info">
-      <span class="p-name">${esc(p.type === 'bot' ? p.name.replace(/[ -]bot$/i, '') : p.name)}</span>
+      <span class="p-name">${esc(playerName(p))}</span>
       ${p.type === 'bot' ? '<span class="bot">' + icon('bot') + 'Bot</span>' : p.isYou ? '<span class="me">You</span>' : ''}
       ${i === v.current ? '<span class="visually-hidden">Current player</span>' : ''}
       </div>
@@ -670,6 +677,7 @@ function render() {
     if (pile) pile.scrollLeft = oldPiles.get(chip.dataset.seat) || 0;
   });
 
+  seats.render(v, !sameLine);
   // line (rendered back-to-front so the front sits by the guillotine)
   const lineEl = $('#line');
   lineEl.innerHTML = '';
@@ -720,7 +728,6 @@ function render() {
   const hand = $('#hand');
   hand.scrollLeft = oldHandScroll;
   if (!sameLine) {
-    revealInRow(bar, bar.querySelector('.active'));
     const playable = hand.querySelector('.targetable');
     if (playable) {
       revealInRow(hand, playable);
@@ -1184,7 +1191,7 @@ function offerCollect() {
 
 function renderControls(v) {
   const box = $('#controls');
-  for (const id of ['choice', 'hand', 'players', 'line']) $('#' + id).inert = !!confirmation;
+  for (const id of ['choice', 'hand', 'seatNav', 'players', 'line']) $('#' + id).inert = !!confirmation;
   for (const el of document.querySelectorAll('.row-tools, #frontBtn, #lineIndex')) el.inert = !!confirmation;
   box.innerHTML = '';
   if (confirmation) {
@@ -1303,7 +1310,9 @@ function renderHints(v) {
     if (NEED_NOBLE.includes(sel.effect)) main = sel.noble
       ? `${c.name} · ${c.mode === 'upto' ? 'Choose a distance.' : 'Review your target.'}`
       : `${c.name} · Choose a highlighted figure.`;
-    else if (NEED_PLAYER.includes(sel.effect)) main = `${c.name} — choose a highlighted player above.`;
+    else if (NEED_PLAYER.includes(sel.effect)) main = $('#seatNav').hidden
+      ? `${c.name} · Choose a highlighted player.`
+      : `${c.name} · Pick a marked score, then choose Target.`;
     else if (sel.order) main = sel.lifted
       ? 'Choose a numbered position, or move with ← → and press Space to drop.'
       : 'Pick up a numbered figure with a tap or Space. Review order when ready.';
@@ -1445,7 +1454,7 @@ $('#helpBtn').addEventListener('click', help);
 function clearBoard() {
   choiceSize?.disconnect();
   choiceSize = null;
-  for (const id of ['hand', 'handCue', 'handCount', 'choice', 'controls', 'log', 'players', 'line',
+  for (const id of ['hand', 'handCue', 'handCount', 'choice', 'controls', 'log', 'seatNav', 'players', 'line',
     'lineMeta', 'lineCount', 'figuresLeft', 'tricksLeft', 'hint', 'hintSub', 'srLive', 'coach', 'handoffSummary']) {
     $('#' + id).replaceChildren();
   }

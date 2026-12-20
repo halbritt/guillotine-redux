@@ -61,6 +61,11 @@ discarded tricks. Tap a score to see which figures, sets and face-up
 tricks count toward it. The arrows switch between players. From Day 2,
 the score sheet also shows how many points each day added or cost you.
 
+On narrow screens, tap a score at the top or swipe across the player's
+name to see their pile. The triangle marks the current turn. A target
+marks a player with an available move. Switching players leaves your
+move open. Tap the round score to see that player's breakdown.
+
 Open **Log** to catch up on the last 80 public events, newest first.
 Filter by **Tricks** to see how the line changed or **Collections** to
 check the points awarded at the time. The log updates while you read

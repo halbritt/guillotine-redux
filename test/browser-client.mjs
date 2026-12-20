@@ -70,7 +70,7 @@ try {
     await page.locator('#showcase .portrait').first().waitFor();
     const version = new URL(await page.locator('script[type=module]').getAttribute('src'), url).search;
     assert.match(version, /^\?v=[a-z0-9-]+$/);
-    const expected = ['/app.js', '/style.css', '/gallery.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
+    const expected = ['/app.js', '/style.css', '/gallery.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
       '/shared/cards.js', '/shared/tutorial.js'].map(path => path + version);
     expected.push('/shared/portraits.js');
     assert.deepEqual(modules.sort(), expected.sort(), 'all transitive imports must bypass legacy browser caches');

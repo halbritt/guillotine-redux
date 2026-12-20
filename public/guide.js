@@ -1,10 +1,10 @@
 // Reference material uses only the printed deck. Looking up a card must
 // work before the first deal and must never reveal another player's hand.
-import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220e';
-import { scorePublicPile } from '../shared/engine.js?v=20261220e';
+import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220f';
+import { scorePublicPile } from '../shared/engine.js?v=20261220f';
 import { portraits } from '../shared/portraits.js';
-import { cast } from './gallery.js?v=20261220e';
-import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220e';
+import { cast } from './gallery.js?v=20261220f';
+import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220f';
 
 const security = NOBLES.filter(c => c.pts === 'guards');
 const normalize = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
@@ -89,7 +89,8 @@ const scoring = `<p>The seal shows one figure’s value. <strong>Now</strong> sh
     Lose 1 point per grey figure, including this one. Numb Public makes every grey worth +1 instead.</div></div>
   <p>Tap a player’s score to check the full breakdown.</p>`;
 
-const controls = `<p>Tap or click to choose. Scroll sideways through the line, players and hand. Tap the day to see the decks and discarded tricks. Tap a score to see the math.</p>
+const controls = `<p>Scroll sideways through the line and your hand. Tap the day to see the decks and discarded tricks. Tap a round score to see the math.</p>
+  <p>On a small screen, tap a score at the top or swipe across the player’s name to switch players. The triangle marks whose turn it is. A target marks an available choice. Switching players never commits a move.</p>
   <p>Hold a card to inspect it or a control to get a hint. On a computer, hover or focus for a tip and right-click a card to inspect it.</p>
   <dl class="guide-keys">
     ${[

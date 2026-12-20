@@ -35,6 +35,81 @@ async function table(width, pace, seed = 72) {
   return { page, click };
 }
 
+async function playerNavigation(width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true });
+  page.on('pageerror', e => errors.push(e.message));
+  page.setDefaultTimeout(5500);
+  await page.clock.setFixedTime(new Date(72));
+  await page.goto(url);
+  await page.selectOption('#botCount', '4');
+  await page.tap('#soloBtn');
+  const nav = page.locator('#seatNav');
+  const buttons = nav.locator('button');
+  await nav.waitFor();
+  assert.deepEqual(await buttons.locator('strong').allTextContents(), ['0', '0', '0', '0', '0']);
+  async function showing(seat) {
+    await page.waitForFunction(i => {
+      const el = document.querySelector('#players').children[i];
+      const rect = el.getBoundingClientRect();
+      return !el.hidden && rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth &&
+        document.querySelector('#seatNav').children[i].getAttribute('aria-pressed') === 'true';
+    }, seat);
+  }
+  await showing(0);
+  assert.match(await buttons.first().getAttribute('aria-label'), /You, .*current turn/);
+  const client = await page.context().newCDPSession(page);
+  const box = await page.locator('[data-seat="0"] .seat-info').boundingBox();
+  const x = box.x + box.width - 12, y = box.y + box.height / 2;
+  const touch = (type, offset = 0) => client.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x: x - offset, y }],
+  });
+  await touch('touchStart');
+  for (const offset of [20, 40, 60, 90]) await touch('touchMove', offset);
+  await touch('touchEnd');
+  await client.detach();
+  await showing(1);
+  await buttons.last().tap();
+  await showing(4);
+  await page.tap('[data-seat="4"] .scoreBtn');
+  assert.match(await page.innerText('.score-heading'), /Robespierre/);
+  await page.keyboard.press('Escape');
+  await showing(4);
+  // The strip and the score buttons both support keyboard browsing.
+  await buttons.last().press('Home');
+  await showing(0);
+  await page.keyboard.press('ArrowLeft');
+  await showing(4);
+  await page.keyboard.press('ArrowRight');
+  await showing(0);
+  await page.tap('#hand [data-card="a:embargoed#0"]');
+  await showing(1);
+  assert.equal(await nav.locator('.has-target').count(), 4);
+  await buttons.last().tap();
+  await showing(4);
+  assert.equal(await page.locator('#confirmMove').count(), 0);
+  await page.tap('[data-seat="4"] .target-player');
+  await page.locator('#confirmMove').waitFor();
+  assert.match(await page.innerText('#controls'), /Robespierre/);
+  assert.ok(await nav.evaluate(el => el.inert));
+  await page.keyboard.press('Escape');
+  await showing(4);
+  assert.equal(await page.evaluate(() => document.activeElement.closest('[data-seat]')?.dataset.seat), '4');
+  await page.keyboard.press('ArrowLeft');
+  await showing(3);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await nav.waitFor({ state: 'hidden' });
+  assert.ok(await page.locator('#players').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.setViewportSize({ width, height });
+  await nav.waitFor();
+  await showing(3);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#hand .selected').count(), 0);
+  await page.tap('#homeBtn');
+  await page.tap('#leaveConfirm');
+  assert.equal(await buttons.count(), 0);
+  await page.close();
+}
+
 async function largeCards(width, height) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: width < 700 });
   page.on('pageerror', e => errors.push(e.message));
@@ -126,6 +201,9 @@ async function newDay() {
 
 try {
   browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
+  await playerNavigation(320, 568);
+  await playerNavigation(390, 844);
+  console.log('Five-player scores, target navigation and canceled moves passed');
   for (const width of [1280, 390]) {
     const { page, click } = await table(width, 'manual');
     const board = () => page.locator('#players, #line, #log').allTextContents();

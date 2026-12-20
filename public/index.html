@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#f8efd9">
 <link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=20261220e">
-<link rel="icon" href="/seal.svg?v=20261220e">
+<link rel="stylesheet" href="/style.css?v=20261220f">
+<link rel="icon" href="/seal.svg?v=20261220f">
 </head>
 <body data-screen="home">
 <img class="skyline" src="/paris.webp" width="2172" height="724" alt="">
@@ -166,7 +166,8 @@
 
   <section class="screen" id="screen-game" hidden>
     <h2 class="visually-hidden">Tribunal table</h2>
-    <div class="players-bar" id="players"></div>
+    <div id="seatNav" role="group" aria-label="Show a player" hidden></div>
+    <div class="players-bar" id="players" role="group" aria-label="Players"></div>
     <div class="board">
       <div class="line-meta">
         <button type="button" id="lineMeta" aria-haspopup="dialog"></button>
@@ -231,6 +232,6 @@
 <div class="toast" id="toast" role="alert" hidden></div>
 <div class="visually-hidden" id="srLive" aria-live="polite"></div>
 
-<script type="module" src="/app.js?v=20261220e"></script>
+<script type="module" src="/app.js?v=20261220f"></script>
 </body>
 </html>
