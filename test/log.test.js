@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { botStep } from '../shared/ai.js';
 import { createTutorial } from '../shared/tutorial.js';
 import { createGame, doCollect, endActionPhase, playAction, resolveChoice, viewFor } from '../shared/engine.js';
-import { eventText, logEvents } from '../public/log.js';
+import { eventText, handoffSummary, logEvents } from '../public/log.js';
 
 test('the log follows actual moves, escapes player names and keeps the points earned at collection', () => {
   const s = createTutorial('Ada <img> & Co.');
@@ -85,4 +85,23 @@ test('the newest 80 events retain their day, order and identity as the log fills
       [...new Set(v.logNotes.map(n => n.day))].reverse());
   }
   assert.ok(checked);
+});
+
+test('pass-and-play covers use the public front and three latest public events', () => {
+  const s = createTutorial('Ada <img> & Co.');
+  const opening = handoffSummary(viewFor(s));
+  assert.match(opening, /Hands hidden.*Day 1.*Front of the line.*The Gig Courier/s);
+  assert.doesNotMatch(opening, /Posted Through It|Fountain of Buybacks|Algorithm Update/);
+  playAction(s, 0, s.players[0].hand[1], { noble: 'n:duke', dist: 2 });
+  doCollect(s, 0);
+  const visible = viewFor(s);
+  const summary = handoffSummary(visible);
+  assert.match(summary, /Front of the line.*The Gig Courier/s);
+  assert.match(summary, /draws an Action card.*Ada &lt;img&gt; &amp; Co\. deposes Larry Ellison.*\+3.*plays Posted Through It/s);
+  assert.equal(summary.match(/<li>/g).length, 3);
+  assert.doesNotMatch(summary, /Practice day|Fountain of Buybacks|Algorithm Update|Ada <img>/);
+  for (const seat of [0, 1]) {
+    assert.equal(handoffSummary(viewFor(s, seat)), summary);
+  }
+  assert.doesNotMatch(handoffSummary({ ...visible, line: [] }), /Front of the line/);
 });

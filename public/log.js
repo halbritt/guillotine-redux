@@ -1,8 +1,8 @@
 // The same public history is available to each seat. Use the annotations
 // from the move itself, even if the line or the value of a set has changed.
-import { ACTION_BY_ID, NOBLE_BY_ID } from '../shared/cards.js?v=20261220i';
+import { ACTION_BY_ID, NOBLE_BY_ID } from '../shared/cards.js?v=20261220j';
 import { portraits } from '../shared/portraits.js';
-import { esc, icon, signed, trickType } from './ui.js?v=20261220i';
+import { esc, icon, signed, trickType } from './ui.js?v=20261220j';
 
 export const logPanel = `<div class="guide-nav" id="logFilters" role="group" aria-label="Show events">
     <button type="button" data-filter="all" aria-pressed="true">All</button>
@@ -14,7 +14,7 @@ export const logPanel = `<div class="guide-nav" id="logFilters" role="group" ari
     <span id="logOrder">Latest first</span>
     <button type="button" id="logLatest" hidden>Back to latest ${icon('down')}</button>
   </div>
-  <div class="proceedings" role="region" aria-label="Recent public events" tabindex="0"></div>`;
+  <div class="proceedings public-events" role="region" aria-label="Recent public events" tabindex="0"></div>`;
 
 function portrait(id) {
   return `<img src="${portraits[id].src}" alt="" loading="lazy" width="44" height="44" class="c-${NOBLE_BY_ID[id].color}">`;
@@ -49,6 +49,22 @@ function entry(text, note, filter) {
   }
   const message = note.opening ? text.slice(`Day ${note.day}. `.length) : text;
   return `${icon(note.draw ? 'cards' : 'quill')}<span>${esc(message)}</span>`;
+}
+
+// A shared screen uses only the public front and the same events a
+// spectator can see. Never display the reason for a private handoff.
+export function handoffSummary({ line, day, log, logNotes }) {
+  const front = line[0];
+  const header = `<div class="pass-label">
+    <span>${icon('lock')}Hands hidden</span><span>${icon('sun')}Day ${day} / 3</span></div>`;
+  const figure = front ? `<div class="pass-front">${portrait(front.uid.slice(2))}
+    <div><small>Front of the line</small><strong>${esc(front.name)}</strong></div></div>` : '';
+  const events = log.slice(-3).reverse().map((text, index) => {
+    const note = logNotes?.at(-1 - index) || {};
+    return `<li>${entry(text, note, 'all')}</li>`;
+  });
+  return header + figure + `<h3>Recent moves</h3>
+    <ol class="public-events" aria-label="Public events, newest first">${events.join('')}</ol>`;
 }
 
 export function logEvents({ log, logNotes, day }, filter) {

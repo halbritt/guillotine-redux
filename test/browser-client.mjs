@@ -222,7 +222,11 @@ try {
     await click(page.locator('#confirmMove'));
     await page.locator('#revealSeat').waitFor();
     assert.equal(await page.locator('#hand .card').count(), 0);
+    assert.equal(await page.locator('#handoffSummary li').count(), 3);
+    const publicFront = await page.locator('.pass-front img').getAttribute('src');
     await click(page.locator('#revealSeat'));
+    assert.equal(await page.locator('#line .front img').getAttribute('src'), publicFront);
+    assert.equal(await page.locator('#handoffSummary *').count(), 0);
     assert.notEqual(await page.locator('.player-chip.you .p-name').textContent(), seatLabel);
     await page.keyboard.press('h');
     await page.getByRole('dialog', { name: 'How to play' }).waitFor();
@@ -308,6 +312,9 @@ try {
     await click(review);
     await interrupt.keyboard.press('Enter');
     await interrupt.getByRole('heading', { name: 'Pass the device to Interrupt Seat' }).waitFor();
+    assert.doesNotMatch(await interrupt.locator('#handoffSummary').innerText(), /Algorithm Update|interrupt/i);
+    assert.match(await interrupt.locator('.pass-front').innerText(), /Joe Arpaio/);
+    assert.equal(await interrupt.evaluate(() => document.activeElement.id), 'revealSeat');
     assert.equal(await interrupt.locator('#hand .card, #line .card, #choice button').count(), 0);
     await click(interrupt.locator('#revealSeat'));
     await interrupt.getByRole('button', { name: 'Pass interrupt' }).waitFor();

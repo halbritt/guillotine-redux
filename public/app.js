@@ -1,19 +1,19 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220i';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220i';
-import { botStep } from '/shared/ai.js?v=20261220i';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220i';
+import { createTutorial } from '/shared/tutorial.js?v=20261220j';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220j';
+import { botStep } from '/shared/ai.js?v=20261220j';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220j';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220i';
-import { createTooltips } from './tooltips.js?v=20261220i';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220i';
-import { reviewMarkup } from './confirmation.js?v=20261220i';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220i';
-import { openGuide } from './guide.js?v=20261220i';
-import { eventText, logPanel, renderLog } from './log.js?v=20261220i';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220i';
-import { createSeatBar, playerName } from './players.js?v=20261220i';
-import { setupGallery } from './gallery.js?v=20261220i';
+import { createSounds, turnSounds } from './sounds.js?v=20261220j';
+import { createTooltips } from './tooltips.js?v=20261220j';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220j';
+import { reviewMarkup } from './confirmation.js?v=20261220j';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220j';
+import { openGuide } from './guide.js?v=20261220j';
+import { eventText, handoffSummary, logPanel, renderLog } from './log.js?v=20261220j';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220j';
+import { createSeatBar, playerName } from './players.js?v=20261220j';
+import { setupGallery } from './gallery.js?v=20261220j';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -131,9 +131,9 @@ function makeSoloDriver(name, botCount, { lesson = false, seats = [] } = {}) {
         revealed = null;
         // The next seat sees a cover instead of a rendered frame. Sound the
         // public move once, without looking at either private hand.
-        if (view) sounds.play(...turnSounds(view, viewFor(state, null)));
-        const events = state.log.slice(-3).map((_, i, rows) => eventText(state, i - rows.length));
-        coverFor(state.players[who].name, events, () => { revealed = who; d.emit(); });
+        const table = viewFor(state);
+        if (view) sounds.play(...turnSounds(view, table));
+        coverFor(table.players[who].name, table, () => { revealed = who; d.emit(); });
       } else {
         if (seats.length && (revealed !== who || state.phase === 'gameover')) revealed = null;
         $('#handoff').hidden = true;
@@ -1536,7 +1536,7 @@ function skipLesson() {
   else { driver.pause(); startSolo(); }
 }
 
-function coverFor(name, events, reveal) {
+function coverFor(name, table, reveal) {
   closeModal();
   tips.clear();
   confirmation = null;
@@ -1548,12 +1548,13 @@ function coverFor(name, events, reveal) {
   document.body.dataset.screen = 'handoff';
   $('#logBtn').hidden = true;
   $('#handoff').hidden = false;
-  $('#handoffTitle').textContent = `Pass the device to ${name}`;
-  $('#handoffSummary').textContent = events.join('\n');
+  $('#seatName').textContent = name;
+  $('#handoffSummary').innerHTML = handoffSummary(table);
   const button = $('#revealSeat');
-  button.textContent = `I’m ${name} — show my hand`;
+  button.setAttribute('aria-label', `Show my hand as ${name}`);
   button.onclick = () => {
     button.onclick = null;
+    $('#handoffSummary').replaceChildren();
     protectUntil = performance.now() + 600;
     $('#logBtn').hidden = false;
     reveal();

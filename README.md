@@ -34,10 +34,11 @@ Private Security cards stay generic.
   peek. The bot estimates unknown cards with a separate deal.
 - **Pass & play** shares one device between named players. Use **Add player**
   for each extra seat and add bots if you like. Hand the device to the
-  named player before revealing a hand. A different player may need
-  to decide in the middle of a turn. Changing
-  windows covers private information. Local games live in the page and
-  end on reload. A shared screen relies on players respecting the handoff.
+  named player before tapping **Show my hand**. The handoff screen shows
+  the front figure and up to three recent public moves. Another player
+  may need to decide in the middle of a turn. Switching windows covers
+  private information. Local games end on reload. A shared screen relies
+  on players respecting the handoff.
 - **Play online** seats two to five people and bots. Share the four-character
   code or room link. The link fills in the code so a guest can enter a
   name and choose **Join**. Only the host starts play and can replace a guest
