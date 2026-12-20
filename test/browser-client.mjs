@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from '../server/server.js';
+import { versionedAssets } from './site-assets.js';
 
 // A bounding box alone misses cards covered by a sticky hand or clipped
 // by the line's own scrolling viewport. Hit-test the actual painted card.
@@ -70,8 +71,7 @@ try {
     await page.locator('#showcase .portrait').first().waitFor();
     const version = new URL(await page.locator('script[type=module]').getAttribute('src'), url).search;
     assert.match(version, /^\?v=[a-z0-9-]+$/);
-    const expected = ['/app.js', '/style.css', '/gallery.js', '/lesson.js', '/lobby.js', '/pace.js', '/reader.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/confirmation.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
-      '/shared/cards.js', '/shared/tutorial.js'].map(path => path + version);
+    const expected = versionedAssets.map(path => path + version);
     expected.push('/shared/portraits.js');
     assert.deepEqual(modules.sort(), expected.sort(), 'all transitive imports must bypass legacy browser caches');
     await checkCards(page);
