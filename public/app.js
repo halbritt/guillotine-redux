@@ -435,7 +435,9 @@ function markFocus(el = document.activeElement) {
 function focusElement(el, scroll = true) {
   if (!el || el.closest('[hidden], [inert]')) return;
   el.focus({ preventScroll: true });
-  if (scroll) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  if (!scroll) return;
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  if (el.closest('#line')) rememberLinePosition();
 }
 
 function decisionTarget() {
@@ -488,9 +490,17 @@ function moveHeldCard(to) {
   }
 }
 
+// A resize can arrive before the scroll event from a jump, an arrow key
+// or the Front button. Record programmatic navigation immediately.
+function rememberLinePosition() {
+  const line = $('#line');
+  $('#frontBtn').classList.toggle('away', line.scrollLeft < line.scrollWidth - line.clientWidth - 1);
+}
+
 function showFront() {
   const line = $('#line');
   line.scrollLeft = line.scrollWidth;
+  rememberLinePosition();
 }
 
 // The line runs from back to front. Keep the front in view on resize
@@ -509,7 +519,7 @@ const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => 
     controls.hidden = max <= 1;
     back.disabled = row.scrollLeft <= 1;
     forward.disabled = row.scrollLeft >= max - 1;
-    if (line) $('#frontBtn').classList.toggle('away', !forward.disabled);
+    if (line) rememberLinePosition();
   }
   for (const button of controls.children) {
     button.onclick = () => {
@@ -517,6 +527,7 @@ const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => 
         ? row.children[1].offsetLeft - row.children[0].offsetLeft : row.clientWidth;
       const count = Math.max(1, Math.floor(row.clientWidth / stride) - 1);
       row.scrollBy({ left: Number(button.dataset.direction) * count * stride });
+      if (line) rememberLinePosition();
     };
   }
   row.addEventListener('scroll', update);

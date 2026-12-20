@@ -212,6 +212,16 @@ async function table(page) {
   assert.equal(await page.locator('#confirmMove').count(), 0);
   const size = page.viewportSize();
   if (size.width === 390) {
+    // A viewport resize can run before the queued scroll event. Both
+    // directions must record the player's intent in the click handler.
+    assert.deepEqual(await page.evaluate(() => {
+      const front = document.querySelector('#frontBtn');
+      front.click();
+      const pinned = !front.classList.contains('away');
+      document.querySelector('#lineIndex').click();
+      document.querySelector('#figureIndex li:last-child button').click();
+      return [pinned, front.classList.contains('away')];
+    }), [true, true]);
     await page.setViewportSize({ ...size, width: 440 });
     await page.waitForFunction(() => innerWidth === 440);
     assert.ok(await page.locator('#line').evaluate(el => el.scrollLeft < 16), 'a deliberate jump stays at the back');
