@@ -69,9 +69,11 @@ discarded tricks. Tap a score to see which figures, sets and face-up
 tricks count toward it. The arrows switch between players. From Day 2,
 the score sheet also shows how many points each day added or cost you.
 
-Tap **Your hand** or press **A** to see all your tricks in order. Each
-blocked card explains why. Use **Playable** to narrow the list, then
-choose a trick to review on the table. You still confirm each move.
+Tap **Your hand** or press **A** to see all your tricks in order. On
+small screens, **Hand** in the top bar opens the same list without
+scrolling. Each blocked card explains why. Use **Playable** to narrow
+the list, then choose a trick to review on the table. You still
+confirm each move.
 If you must discard a card, choose it here or directly from your hand.
 
 The draw step is automatic. Look for **New** on the tricks you receive

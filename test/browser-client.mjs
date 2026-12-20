@@ -97,6 +97,14 @@ try {
     await checkCards(page);
     const table = () => page.locator('#players, #line, #hand, #log').allTextContents();
     const before = await table();
+    assert.equal(await page.isVisible('#quickHand'), width === 390);
+    if (width === 390) {
+      await click(page.locator('#quickHand'));
+      assert.equal(await page.locator('#trickIndex li').count(), 5);
+      await page.keyboard.press('Escape');
+      assert.ok(await page.isVisible('#quickHand:focus'));
+      assert.deepEqual(await table(), before);
+    }
     const row = await page.locator('#line .card').evaluateAll(cards => cards.map(c => c.dataset.card));
     const front = page.locator('#line .front');
     if (width === 1280) await front.click({ button: 'right' });
@@ -165,7 +173,9 @@ try {
     assert.deepEqual(await table(), before);
     await click(page.locator('#controls button', { hasText: 'Depose' }));
     assert.match(await page.locator('#consequence').textContent(), /grey, -1/);
+    assert.ok(await page.isDisabled('#quickHand'));
     await page.keyboard.press('Escape');
+    assert.ok(await page.isEnabled('#quickHand'));
     assert.equal(await page.locator('#hand .card').count(), 5);
     await click(page.locator('#homeBtn'));
     await click(page.locator('#leaveConfirm'));
@@ -293,6 +303,7 @@ try {
     assert.ok(await page.innerText('#readStatus'));
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await page.locator('#revealSeat').waitFor();
+    assert.ok(await page.isHidden('#quickHand'));
     assert.equal(await page.locator('#hand .card').count(), 0);
     assert.equal(await page.locator('#log li').count(), 0);
     assert.equal(await page.locator('#modalTitle').textContent(), '');

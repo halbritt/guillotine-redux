@@ -1,4 +1,4 @@
-import { botStep } from '../shared/ai.js?v=20261220o';
+import { botStep } from '../shared/ai.js?v=20261220p';
 
 export const actingSeat = state => state.pendingChoice?.player ?? state.current;
 

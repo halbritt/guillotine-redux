@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#f8efd9">
 <link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=20261220o">
-<link rel="icon" href="/seal.svg?v=20261220o">
+<link rel="stylesheet" href="/style.css?v=20261220p">
+<link rel="icon" href="/seal.svg?v=20261220p">
 </head>
 <body data-screen="home">
 <img class="skyline" src="/paris.webp" width="2172" height="724" alt="">
@@ -22,6 +22,9 @@
     </label>
     <span class="logo">Guillotine <em>Redux</em></span>
     <div class="rule" aria-hidden="true"></div>
+    <button class="nav-btn" id="quickHand" type="button" aria-label="View hand" aria-haspopup="dialog">
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#cards"/></svg>Hand
+    </button>
     <button class="nav-btn" id="helpBtn" type="button" aria-label="How to play">
       <svg class="icon" aria-hidden="true"><use href="/icons.svg#book"/></svg><span>How to play</span>
     </button>
@@ -253,6 +256,6 @@
 <div class="toast" id="toast" role="alert" hidden></div>
 <div class="visually-hidden" id="srLive" aria-live="polite"></div>
 
-<script type="module" src="/app.js?v=20261220o"></script>
+<script type="module" src="/app.js?v=20261220p"></script>
 </body>
 </html>

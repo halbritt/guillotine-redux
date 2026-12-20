@@ -908,6 +908,7 @@ body[data-screen="game"] {
 }
 body[data-screen="game"] .top { background: #0a2926; padding-inline: var(--edge); border-bottom: var(--hairline); }
 body[data-screen="game"] .top-inner { min-height: 60px; max-width: 102rem; }
+body[data-screen="game"] .logo { line-height: 1.3; }
 body[data-screen="game"] .logo em { color: var(--gold); }
 body[data-screen="game"] .rule { border: 0; }
 body[data-screen="game"] .rule::before, body[data-screen="game"] .rule::after { display: none; }
@@ -1650,6 +1651,45 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
   #lineIndex { padding-inline: .1rem; }
   .front-label { letter-spacing: .05em; }
 }
+/* Keep the hand within reach when the cards start below the fold. */
+#quickHand { display: none; }
+@media (max-width: 760px), (max-height: 600px) {
+  body[data-screen="game"] .top .nav-btn#quickHand {
+    display: inline-flex; flex: none; padding-inline: .68rem; gap: .34rem;
+    background: #184238; border: 1px solid #d9bb7d; color: var(--gold);
+  }
+}
+@media (max-width: 606px), (max-height: 600px) and (max-width: 875px) {
+  body[data-screen="game"] .logo { display: none; }
+  body[data-screen="game"] .rule { order: 1; }
+  body[data-screen="game"] #homeBtn { order: 2; }
+}
+@media (max-width: 406px) {
+  body[data-screen="game"] .top-inner { gap: .1rem; }
+  body[data-screen="game"] .top .nav-btn#quickHand { padding-inline: .5rem; }
+}
+@media (max-width: 385px) {
+  #quickHand .icon { display: none; }
+  body[data-screen="game"] .top .nav-btn#quickHand { padding-inline: .44rem; }
+}
+@media (max-width: 365px) {
+  body[data-screen="game"] #homeBtn { padding-inline: .21rem; font-size: .86rem; min-width: 54px; }
+  body[data-screen="game"] .rule { display: none; }
+  body[data-screen="game"] .top-inner { justify-content: space-between; gap: 1px; }
+}
+@media (max-width: 760px) and (max-height: 900px) {
+  body[data-screen="game"] .top-inner { min-height: 50px; }
+  body[data-screen="game"] main { padding-top: .1rem; }
+  .players-bar { padding-block: .19rem .32rem; }
+  .player-chip { padding-block: .25rem; }
+  .line-meta { margin-top: 0; }
+  .turn-steps { padding-bottom: 0; }
+  .line { padding-block: .44rem .52rem; }
+  .turn-bar { padding-block: .43rem; gap: .42rem; }
+  .hand-heading { margin-top: .13rem; }
+  .hand .action-card { padding-block: .64rem; }
+}
+
 /* Increase the type and the space it needs together. Horizontal navigation
    keeps the original order and the front at the same end of the row. */
 .large-cards .line .card, .large-cards .choice-bar .card:not(.action-card) {

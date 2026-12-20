@@ -48,6 +48,12 @@ async function check(engine) {
       assert.equal(await page.locator('#confirmMove').count(), 0);
     };
     await resize(320);
+    await page.tap('#quickHand');
+    await page.locator('#trickIndex').waitFor();
+    await resize(1440);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'handIndex');
+    await resize(320);
     await page.tap('#seatNav button:last-child');
     for (const width of [390, 320, 844, 320]) {
       await resize(width);

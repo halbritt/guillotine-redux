@@ -1,23 +1,23 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220o';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220o';
-import { botStep } from '/shared/ai.js?v=20261220o';
-import { actingSeat, advanceBots } from './pace.js?v=20261220o';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220o';
+import { createTutorial } from '/shared/tutorial.js?v=20261220p';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220p';
+import { botStep } from '/shared/ai.js?v=20261220p';
+import { actingSeat, advanceBots } from './pace.js?v=20261220p';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220p';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220o';
-import { createTooltips } from './tooltips.js?v=20261220o';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220o';
-import { reviewMarkup } from './confirmation.js?v=20261220o';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220o';
-import { openGuide } from './guide.js?v=20261220o';
-import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220o';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220o';
-import { createSeatBar, playerName } from './players.js?v=20261220o';
-import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220o';
-import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220o';
-import { createReader } from './reader.js?v=20261220o';
-import { setupGallery } from './gallery.js?v=20261220o';
+import { createSounds, turnSounds } from './sounds.js?v=20261220p';
+import { createTooltips } from './tooltips.js?v=20261220p';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220p';
+import { reviewMarkup } from './confirmation.js?v=20261220p';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220p';
+import { openGuide } from './guide.js?v=20261220p';
+import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220p';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220p';
+import { createSeatBar, playerName } from './players.js?v=20261220p';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220p';
+import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220p';
+import { createReader } from './reader.js?v=20261220p';
+import { setupGallery } from './gallery.js?v=20261220p';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -462,6 +462,8 @@ function decisionTarget() {
 function restoreFocus(mark, scroll = true) {
   if (!mark) return;
   const { el, group, uid, seat, role, text } = mark;
+  // The top shortcut disappears if the table widens while a list is open.
+  if (el.id === 'quickHand' && !el.getClientRects().length) return focusElement($('#handIndex'), scroll);
   if (el.isConnected && el !== document.body && !el.closest('[hidden], [inert]')) {
     focusElement(el, scroll);
     return;
@@ -1205,6 +1207,7 @@ function offerCollect() {
 
 function renderControls(v) {
   const box = $('#controls');
+  $('#quickHand').disabled = !!confirmation || $('#handIndex').disabled;
   for (const id of ['choice', 'hand', 'seatNav', 'players', 'line']) $('#' + id).inert = !!confirmation;
   for (const el of document.querySelectorAll('.row-tools, #frontBtn, #lineIndex, #handIndex')) el.inert = !!confirmation;
   box.innerHTML = '';
@@ -1720,10 +1723,12 @@ function openHandList(filter) {
     else card.click();
   };
 }
-$('#handIndex').onclick = openHandList;
-tips.bind($('#handIndex'), {
-  title: 'See your whole hand', text: 'Check what you can play and why a trick is blocked.', detail: 'A · Action cards',
-});
+for (const button of [$('#handIndex'), $('#quickHand')]) {
+  button.onclick = () => openHandList();
+  tips.bind(button, {
+    title: 'See your whole hand', text: 'Check what you can play and why a trick is blocked.', detail: 'A · Action cards',
+  });
+}
 
 function locateCard(card) {
   closeModal();
