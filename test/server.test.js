@@ -38,16 +38,20 @@ test('same-origin portrait manifest and real WebPs are served with the correct t
   const image = await fetch(base + portraits.king.src);
   assert.equal(image.headers.get('content-type'), 'image/webp');
   assert.equal(Buffer.from(await image.arrayBuffer()).toString('ascii', 8, 12), 'WEBP');
-  const seal = await fetch(base + '/seal.svg');
-  assert.equal(seal.headers.get('content-type'), 'image/svg+xml');
-  await seal.text();
 });
 
 test('browser entry and module graph are fresh even when legacy URLs are cached', async () => {
+  const html = await (await fetch(base + '/')).text();
+  const version = html.match(/\/app\.js(\?v=[\w-]+)"/)[1];
+  assert.ok(html.includes('href="/seal.svg' + version + '"'));
+  const seal = await fetch(base + '/seal.svg' + version);
+  assert.equal(seal.headers.get('content-type'), 'image/svg+xml');
+  assert.equal(seal.headers.get('cache-control'), 'no-cache');
+  assert.match(await seal.text(), /<svg/);
   const assets = ['/', '/index.html', '/style.css', '/app.js', '/gallery.js', '/sounds.js', '/tooltips.js', '/shared/cards.js', '/shared/ai.js',
     '/shared/engine.js', '/shared/tutorial.js', '/shared/portraits.js'];
   for (const path of assets) {
-    for (const query of ['', '?v=20261219b', '?v=20261219c']) {
+    for (const query of ['', '?v=20261219b', version]) {
       const r = await fetch(base + path + query, { method: 'HEAD' });
       assert.equal(r.status, 200, path);
       assert.equal(r.headers.get('cache-control'), 'private, no-store', path);
@@ -60,6 +64,7 @@ test('cover artwork, icons, local fonts and licenses ship with the client', asyn
   for (const file of ['icons', 'tribunal', 'ribbon', 'brocade', 'rays', 'paper']) {
     const svg = await fetch(base + '/' + file + '.svg', { method: 'HEAD' });
     assert.equal(svg.headers.get('content-type'), 'image/svg+xml', file);
+    assert.equal(svg.headers.get('cache-control'), 'no-cache', file);
   }
   const skyline = await fetch(base + '/paris.webp', { method: 'HEAD' });
   assert.equal(skyline.headers.get('content-type'), 'image/webp');
