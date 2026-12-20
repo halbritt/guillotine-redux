@@ -1,15 +1,15 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220c';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220c';
-import { botStep } from '/shared/ai.js?v=20261220c';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220c';
+import { createTutorial } from '/shared/tutorial.js?v=20261220d';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220d';
+import { botStep } from '/shared/ai.js?v=20261220d';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220d';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220c';
-import { createTooltips } from './tooltips.js?v=20261220c';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220c';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220c';
-import { openGuide } from './guide.js?v=20261220c';
-import { setupGallery } from './gallery.js?v=20261220c';
+import { createSounds, turnSounds } from './sounds.js?v=20261220d';
+import { createTooltips } from './tooltips.js?v=20261220d';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220d';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220d';
+import { openGuide } from './guide.js?v=20261220d';
+import { setupGallery } from './gallery.js?v=20261220d';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -21,6 +21,9 @@ function savePreference(key, value) {
 
 const tips = createTooltips($('#tableTip'));
 const sounds = createSounds();
+const botDelays = { relaxed: 2000, normal: 1000, quick: 300, manual: null };
+let botPace = preference('bot-pace');
+if (!Object.hasOwn(botDelays, botPace)) botPace = 'normal';
 let tipsEnabled = preference('tips') !== 'false';
 let level = Math.min(100, Math.max(1, Number(preference('volume')) || 55));
 let muted = preference('muted') === 'true' || !sounds.supported;
@@ -100,6 +103,7 @@ let returnRoom = null;
 let returnLocal = null;
 let protectUntil = 0;
 let lastLog = [];
+let actionNote = '';
 const actionLine = () => view.actionLine || view.line;
 
 
@@ -137,19 +141,25 @@ function makeSoloDriver(name, botCount, { lesson = false, seats = [] } = {}) {
       applyMove(state, seats.length ? revealed : 0, m);
       d.emit();
     },
+    botReady() {
+      return driver === d && state.phase !== 'gameover' && state.players[activeSeat()].type === 'bot'
+        && !(lesson && state.day > 1 && !lessonDone);
+    },
+    advanceBot() {
+      if (!d.botReady() || !$('#modal').hidden || document.hidden) return;
+      clearTimeout(timer);
+      const who = activeSeat();
+      try {
+        if (lesson && state.day === 1) applyMove(state, who, { type: state.phase === 'action' ? 'pass' : 'collect' });
+        else botStep(state, who);
+      } catch (e) { console.error(e); return; }
+      d.emit();
+    },
     scheduleBots() {
       clearTimeout(timer);
-      const step = () => {
-        if (driver !== d || state.phase === 'gameover') return;
-        const who = state.pendingChoice ? state.pendingChoice.player : state.current;
-        if (state.players[who].type !== 'bot') return;
-        try {
-          if (lesson && state.day === 1) applyMove(state, who, { type: state.phase === 'action' ? 'pass' : 'collect' });
-          else botStep(state, who);
-        } catch (e) { console.error(e); return; }
-        d.emit();
-      };
-      timer = setTimeout(step, 500);
+      if (!d.botReady() || !$('#modal').hidden || document.hidden || botPace === 'manual') return;
+      const delay = lesson && state.day === 1 && botPace === 'normal' ? 500 : botDelays[botPace];
+      timer = setTimeout(d.advanceBot, delay);
     },
   };
   return d;
@@ -272,6 +282,7 @@ async function takeMove(m) {
 
 function onView(v, baseline = false) {
   const previousLog = lastLog;
+  const previous = view;
   lastLog = v.log;
   const changed = !view || view.version !== v.version || view.you !== v.you;
   if (!baseline && changed) sounds.play(...turnSounds(view, v));
@@ -280,11 +291,18 @@ function onView(v, baseline = false) {
   clearToast();
   sel = null;
   confirmation = null;
-  render();
   let overlap = Math.min(previousLog.length, v.log.length);
   while (overlap && !previousLog.slice(-overlap).every((event, i) => event === v.log[i])) overlap--;
-  const events = v.log.slice(overlap).slice(-6);
-  if (events.length) announce([...events, $('#hint').textContent].join(' '));
+  const events = v.log.slice(overlap);
+  if (!previous || previous.current !== v.current || previous.day !== v.day) actionNote = '';
+  else if (previous.phase === 'action') actionNote = events[0] || '';
+  render();
+  if (events.length) {
+    const news = events.slice(-6);
+    const hint = $('#hint').textContent;
+    if (!news.includes(hint)) news.push(hint);
+    announce(news.join(' '));
+  }
   const day = v.dayResults?.at(-1);
   if (day && day.day > dayShown && v.phase !== 'gameover') {
     dayShown = day.day;
@@ -502,6 +520,9 @@ const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => 
     };
   }
   row.addEventListener('scroll', update);
+  // A viewport can change both a card's width and the number in view.
+  // Recheck on the resize event too, before the next layout is painted.
+  window.addEventListener('resize', update);
   new ResizeObserver(update).observe(row);
   return update;
 });
@@ -698,6 +719,7 @@ function render() {
   if (v.phase === 'gameover') showGameOver(v);
   else if ($('#modal').hidden && !confirmation) {
     if (v.pendingChoice?.yours && !sameLine) focusElement(decisionTarget());
+    else if (!sameLine && botPace === 'manual' && $('#botNext')) focusElement($('#botNext'));
     else if (!sameLine && myTurn() && v.phase === 'collect') focusElement($('#controls .primary'));
     else if (previous.group && !previous.el.isConnected) restoreFocus(previous, sameLine);
     else if (!sameLine && myTurn() && document.activeElement === document.body) {
@@ -1026,7 +1048,50 @@ function choose(payload, description) {
   confirmMove(description, () => takeMove({ type: 'choice', payload }));
 }
 
+// Only a choice owner receives options. Keep paging controls inside that
+// decision so the same handoff or confirmation hides or disables them all.
+let choiceSize;
+function showChoiceRow(box, row) {
+  const nav = document.createElement('div');
+  nav.className = 'choice-tools';
+  nav.innerHTML = `<button class="row-arrow" type="button" aria-label="Earlier choices">${icon('left')}</button>
+    <span role="status"></span>
+    <button class="row-arrow" type="button" aria-label="Later choices">${icon('right')}</button>`;
+  box.append(row, nav);
+  const [prev, label, next] = nav.children;
+  const cards = [...row.children];
+  function show(card) {
+    revealInRow(row, card);
+    update();
+  }
+  function update() {
+    nav.hidden = row.scrollWidth <= row.clientWidth + 1;
+    if (nav.hidden) return;
+    const bounds = row.getBoundingClientRect();
+    const faces = cards.map(card => card.getBoundingClientRect());
+    const behind = faces.findLastIndex(r => r.left < bounds.left - 1);
+    const ahead = faces.findIndex(r => r.right > bounds.right + 1);
+    const first = behind + 2;
+    const last = ahead === -1 ? cards.length : ahead;
+    // Two clipped cards can straddle the viewport while a player swipes.
+    const range = first === last ? first : `${Math.min(first, last)}–${Math.max(first, last)}`;
+    const count = `Choices ${range} of ${cards.length}`;
+    if (label.textContent !== count) label.textContent = count;
+    prev.disabled = behind < 0;
+    next.disabled = ahead < 0;
+    prev.onclick = () => show(cards[behind]);
+    next.onclick = () => show(cards[ahead]);
+  }
+  row.onscroll = update;
+  choiceSize = new ResizeObserver(update);
+  choiceSize.observe(row);
+  if (cards.length) choiceSize.observe(cards[0]);
+  update();
+}
+
 function renderChoice(v) {
+  choiceSize?.disconnect();
+  choiceSize = null;
   const box = $('#choice');
   const c = v.pendingChoice;
   box.innerHTML = '';
@@ -1049,13 +1114,13 @@ function renderChoice(v) {
     const row = document.createElement('div');
     row.className = 'pile-row';
     for (const o of c.options || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ noble: o.uid }, `Add ${o.name} to the back and discard the other arrivals?`) }));
-    box.append(row);
+    showChoiceRow(box, row);
   } else if (c.type === 'peekDiscard') {
     box.innerHTML = `<p><strong>Their hand, exposed</strong> · Choose ${c.remaining} card${c.remaining > 1 ? 's' : ''} to remove from ${esc(v.players[c.target].name)}.</p>`;
     const row = document.createElement('div');
     row.className = 'pile-row';
     for (const o of c.cards || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ card: o.uid }, `Remove ${o.name} from ${v.players[c.target].name}’s hand?`) }));
-    box.append(row);
+    showChoiceRow(box, row);
   }
 }
 
@@ -1128,6 +1193,15 @@ function renderControls(v) {
   if (v.phase === 'gameover') {
     box.append(btn('Final scores', 'primary', () => showGameOver(v, true),
       { title: 'Final scores', text: v.resultText }));
+    return;
+  }
+  if (driver?.botReady?.()) {
+    const next = btn('Next step', 'advance', driver.advanceBot, {
+      title: 'Next step', text: 'Advance one decision. Change the pace for local games in Settings.',
+    });
+    next.id = 'botNext';
+    next.insertAdjacentHTML('afterbegin', icon('play'));
+    box.append(next);
     return;
   }
   if (v.pendingChoice) return;
@@ -1233,6 +1307,17 @@ function renderHints(v) {
     else if (matchMedia('(hover: none)').matches) extra = 'Hold a card for details. Tap a score for the breakdown.';
     else extra = tipsEnabled ? 'Hover for a tip. Right-click or press I to inspect.' : 'Right-click or press I on a card to inspect.';
   }
+  // Use only events visible at this seat. A private reply must not
+  // disclose who holds the interrupt or whether they passed.
+  if (driver?.botReady?.() && !v.pendingChoice) {
+    if (v.phase === 'collect') {
+      main = actionNote || `${current} · Depose step`;
+      extra = front && !v.skipCollect ? `Next at the front · ${front.name}` : 'End turn without collecting.';
+    } else {
+      main = actionNote || `${current} · Action step`;
+      extra = botPace === 'manual' ? 'Choose Next step to advance one decision.' : 'Use Next step to skip the wait.';
+    }
+  }
   $('#hint').textContent = main;
   $('#hintSub').textContent = extra;
   announce(main);
@@ -1251,12 +1336,14 @@ function openModal(html, label = 'Tribunal details', panel = 'standard') {
   document.querySelector('header').inert = true;
   $('#modalBody').innerHTML = html;
   $('#modal').hidden = false;
+  driver?.scheduleBots?.();
   $('.modal-card').scrollTop = 0;
   $('#modalClose').focus();
 }
 function closeModal() {
   if ($('#modal').hidden) return;
   $('#modal').hidden = true;
+  driver?.scheduleBots?.();
   $('#modalBody').replaceChildren();
   $('#modalTitle').textContent = '';
   document.querySelector('main').inert = false;
@@ -1339,6 +1426,8 @@ function help() {
 $('#helpBtn').addEventListener('click', help);
 
 function clearBoard() {
+  choiceSize?.disconnect();
+  choiceSize = null;
   for (const id of ['hand', 'handCue', 'handCount', 'choice', 'controls', 'log', 'players', 'line',
     'lineMeta', 'lineCount', 'figuresLeft', 'tricksLeft', 'hint', 'hintSub', 'srLive', 'coach', 'handoffSummary']) {
     $('#' + id).replaceChildren();
@@ -1354,6 +1443,7 @@ function resetTable() {
   view = null;
   sel = null;
   lastLog = [];
+  actionNote = '';
   confirmation = null;
   protectUntil = 0;
   dayShown = 0;
@@ -1407,6 +1497,7 @@ function renderCoach(v) {
     const resume = btn('Keep playing', 'primary', () => {
       lessonDone = true;
       render();
+      driver?.scheduleBots?.();
       focusElement($('#line .front'));
     });
     coach.replaceChildren(cue, resume);
@@ -1414,7 +1505,9 @@ function renderCoach(v) {
     return;
   }
   else if (confirmation) cue += 'Check the result. Confirm or Cancel.';
-  else if (v.current !== 0) cue += ' Citizen Bot now takes its turn. See each draw and collection in the Log.';
+  else if (v.current !== 0) cue += botPace === 'manual'
+    ? 'Choose Next step to follow Citizen Bot’s turn.'
+    : 'Citizen Bot now takes its turn. See each draw and collection in the Log.';
   else if (count === 0 && sel?.noble) cue += ' Choose distance 2, then Confirm to move Larry Ellison to the front.';
   else if (count === 0 && sel) cue += ' Choose Larry Ellison in the line.';
   else if (count === 0 && v.line[0]?.uid === 'n:duke') cue += ' Depose Larry Ellison for +3, then Confirm. The draw is automatic.';
@@ -1479,7 +1572,10 @@ function coverFor(name, events, reveal) {
   window.scrollTo(0, 0);
 }
 window.addEventListener('blur', () => driver?.cover?.());
-document.addEventListener('visibilitychange', () => { if (document.hidden) driver?.cover?.(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) driver?.cover?.();
+  driver?.scheduleBots?.();
+});
 
 function cancelSelection() {
   const from = confirmation?.from;
@@ -1573,29 +1669,81 @@ for (const id of ['lineMeta', 'decks']) {
   button.onclick = openDecks;
   tips.bind(button, { title: 'Decks and discards', text: 'Check both decks and read the discarded tricks.' });
 }
+function resizeCards(large) {
+  // Preserve the player's place when a wider card changes the scroll range.
+  const anchors = [$('#line'), $('#hand')].map(row => {
+    const box = row.getBoundingClientRect();
+    const focus = modalReturn?.el;
+    if (focus?.dataset.card && row.contains(focus)) return [row, focus];
+    if (row.id === 'line' && !$('#frontBtn').classList.contains('away')) return [row, row.querySelector('.front')];
+    return [row, [...row.children].find(card => card.getBoundingClientRect().left >= box.left)];
+  });
+  document.body.classList.toggle('large-cards', large);
+  for (const [row, card] of anchors) revealInRow(row, card);
+  for (const update of updateRows) update();
+}
+
 function settings() {
   openModal(`<div class="preferences">
+      <div class="display-controls">
+        <label><input type="checkbox" id="largeCards" aria-describedby="cardNote"> Larger cards</label>
+        <p id="cardNote" class="note">Enlarge the portraits and text on the table.</p>
+        <label><input type="checkbox" id="showTips"> Show tooltips</label>
+        <label><input type="checkbox" id="reduceMotion"> Reduce motion</label>
+      </div>
+      <div class="pace-controls">
+        <label for="botPace">Local bot pace
+          <select id="botPace" aria-describedby="paceNote">
+            <option value="relaxed">Relaxed</option>
+            <option value="normal">Normal</option>
+            <option value="quick">Quick</option>
+            <option value="manual">Step by step</option>
+          </select>
+        </label>
+        <p id="paceNote" class="note"></p>
+      </div>
       <div class="audio-controls">
-        <label><input type="checkbox" id="effects"> Sound effects</label>
+        <div class="sound-row">
+          <label><input type="checkbox" id="effects"> Sound effects</label>
+          <button class="btn" id="sampleSound" type="button">Preview sound</button>
+        </div>
         <label for="volume">Volume <input type="range" id="volume" min="0" max="100">
           <output id="volumeLabel" for="volume" aria-hidden="true"></output></label>
-        <button class="btn" id="sampleSound" type="button">Preview sound</button>
         <p class="note">${sounds.supported ? 'Use the speaker button or press M to mute the table.' : 'Sound effects are unavailable in this browser.'}</p>
       </div>
-      <label><input type="checkbox" id="showTips"> Show tooltips</label>
-      <label><input type="checkbox" id="reduceMotion"> Reduce motion</label>
-    </div>`, 'Settings');
+    </div>`, 'Settings', 'settings');
   syncSound();
   $('#effects').disabled = $('#volume').disabled = !sounds.supported;
   $('#effects').onchange = toggleSound;
   $('#volume').oninput = e => changeVolume(e.target.valueAsNumber);
   $('#sampleSound').onclick = () => sounds.play('cut');
+  function describePace() {
+    $('#paceNote').textContent = botPace === 'manual'
+      ? 'In solo and pass & play, choose Next step for each bot decision.'
+      : 'Solo and pass & play only. Bots pause while you read a dialog.';
+  }
+  $('#botPace').value = botPace;
+  describePace();
+  $('#botPace').onchange = e => {
+    botPace = e.target.value;
+    savePreference('bot-pace', botPace);
+    describePace();
+    if (driver?.botReady?.()) {
+      renderHints(view);
+      renderCoach(view);
+    }
+  };
   $('#showTips').checked = tipsEnabled;
   $('#showTips').onchange = e => {
     tipsEnabled = e.target.checked;
     tips.setEnabled(tipsEnabled);
     savePreference('tips', tipsEnabled);
     if (view) renderHints(view);
+  };
+  $('#largeCards').checked = document.body.classList.contains('large-cards');
+  $('#largeCards').onchange = e => {
+    resizeCards(e.target.checked);
+    savePreference('large-cards', e.target.checked);
   };
   const checkbox = $('#reduceMotion');
   checkbox.checked = document.body.classList.contains('reduce-motion');
@@ -1604,13 +1752,14 @@ function settings() {
     savePreference('reduce-motion', checkbox.checked);
   };
 }
+document.body.classList.toggle('large-cards', preference('large-cards') === 'true');
 document.body.classList.toggle('reduce-motion', preference('reduce-motion') === 'true');
 $('#settingsBtn').onclick = settings;
 
 tips.bind($('#soundBtn'), () => ({ title: muted ? 'Unmute sound' : 'Mute sound', detail: 'M · Change volume in Settings' }));
 tips.bind($('#helpBtn'), { title: 'How to play', text: 'Read the rules, look up a card or replay the tutorial.', detail: 'H or ? · Help   / · Find a card' });
 tips.bind($('#logBtn'), { title: 'Proceedings', text: 'Review recent tricks, collections and draws.', detail: 'L · Open log' });
-tips.bind($('#settingsBtn'), { title: 'Settings', text: 'Adjust sound, tooltips and motion.', detail: 'Press comma to open' });
+tips.bind($('#settingsBtn'), { title: 'Settings', text: 'Change card size, local bot pace, sound, tooltips and motion.', detail: 'Press comma to open' });
 tips.bind($('#homeBtn'), () => ({
   title: $('#homeBtn').textContent,
   text: returnRoom || returnLocal ? 'End practice and return to your table.'
@@ -1895,6 +2044,11 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (confirmation) return;
+  if (key === ' ' && $('#botNext') && (e.target === document.body || e.target === $('#botNext'))) {
+    e.preventDefault();
+    $('#botNext').click();
+    return;
+  }
   if (key === 'q') { e.preventDefault(); openLineIndex(); return; }
   if (/^[1-9]$/.test(key)) {
     const selected = $('#hand').querySelectorAll('button')[Number(key) - 1];

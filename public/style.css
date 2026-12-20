@@ -434,15 +434,24 @@ body:has(.modal:not([hidden])) { overflow: hidden; }
 .breakdown { border-bottom: var(--line); }
 .breakdown summary { font-weight: 750; padding: .83rem 0; }
 .num { font-weight: 800; font-variant-numeric: tabular-nums; }
-.preferences { display: grid; gap: .45rem; }
+.modal-card[data-panel="settings"] { width: min(100%, 31rem); }
+[data-panel="settings"] .modal-top { margin-bottom: .5rem; }
 .preferences label { display: flex; gap: .76rem; align-items: center; min-height: 44px; cursor: pointer; font-size: 1rem; }
 .preferences input { accent-color: var(--green); }
-.preferences input[type="checkbox"] { width: 1.35rem; height: 1.35rem; }
+.preferences input[type="checkbox"] { width: 1.35rem; height: 1.35rem; flex: none; }
 .preferences input[type="range"] { flex: 1; min-height: 44px; }
 .preferences output { min-width: 4ch; font-variant-numeric: tabular-nums; text-align: right; }
-.preferences .audio-controls { padding-bottom: .5rem; border-bottom: var(--line); }
-.preferences .btn { margin: .52rem 0 .8rem; }
-.preferences .note { color: var(--muted); font-size: .9rem; }
+.preferences .pace-controls { padding-block: 1rem; margin-block: .65rem 1rem; border-block: var(--line); }
+.preferences .pace-controls label, .sound-row { justify-content: space-between; margin-bottom: .5rem; }
+.preferences .sound-row { display: flex; gap: .5rem; align-items: center; }
+.preferences .btn { font-size: .9rem; padding-inline: .68rem; }
+#modalBody .preferences .note { color: var(--muted); font-size: .9rem; margin-bottom: 0; }
+#modalBody #cardNote { margin: -.17rem 0 .36rem 2.11rem; }
+@media (max-width: 380px) {
+  .preferences label { font-size: .93rem; gap: .52rem; }
+  .preferences .btn { padding-inline: .45rem; font-size: .85rem; }
+  #modalBody #cardNote { margin-left: 1.87rem; }
+}
 .leave-options { display: flex; margin-top: 1.2rem; gap: .7rem; justify-content: end; }
 
 /* Help keeps the same place on the page when a search narrows to one card. */
@@ -881,17 +890,17 @@ body[data-screen="game"] footer { display: none; }
 .line { flex: 0 1 max-content; min-width: 0; }
 .line > :first-child { margin-left: auto; }
 .line .card {
-  flex: 0 1 9.7rem; min-width: 6.08rem; --coin: 1.52rem;
+  flex: 0 1 9.7rem; min-width: 6.43rem; --coin: 1.52rem;
   padding: .28rem; min-height: 13.2rem; container-type: inline-size;
 }
 .line .crest { gap: .1rem; margin-bottom: .28rem; }
 .line .glyph { width: .94rem; height: .94rem; }
-.line .cat { font-size: clamp(.58rem, 10cqw, .68rem); letter-spacing: .015em; white-space: nowrap; }
+.line .cat { font-size: clamp(.625rem, 10cqw, .68rem); letter-spacing: .015em; white-space: nowrap; }
 .line .cname { font-size: clamp(.85rem, 14.6cqw, 1.04rem); line-height: 1.06; margin-block: .4rem .25rem; }
-.line .wide-word .cname { font-size: clamp(.75rem, 13.2cqw, 1.04rem); letter-spacing: -.045em; }
+.line .wide-word .cname { font-size: clamp(.813rem, 13.2cqw, 1.04rem); letter-spacing: -.045em; }
 .line .ctitle { font-size: .85rem; line-height: 1.12; }
 .line .ctitle:has(+ .fx) { display: none; }
-.line .fx { font-size: .744rem; line-height: 1.17; font-weight: 550; }
+.line .fx { font-size: .815rem; line-height: 1.17; font-weight: 550; }
 .line :is(.fx, .ctitle) { margin-bottom: .48rem; }
 .valuation {
   display: flex; justify-content: center; align-items: center; gap: .3rem; margin-top: auto; padding-block: .18rem;
@@ -935,6 +944,8 @@ kbd {
 .controls:empty, #coach:not([hidden]) ~ .hint-bar, .turn-bar:has(#consequence) .hint-bar { display: none; }
 #screen-game .btn { font-size: 1rem; min-height: 46px; position: relative; }
 #screen-game .controls .btn { min-width: 44px; }
+#screen-game .btn.advance { background: var(--green); color: var(--sheet); border-color: var(--cream); }
+#screen-game .btn.advance:hover { background: #2a6655; }
 #screen-game .btn.ghost { color: var(--cream); border-color: #f7ebcd80; }
 #screen-game .btn.ghost:hover { background: #f7ecc319; }
 #screen-game .btn.primary, .btn.target-player {
@@ -948,6 +959,11 @@ kbd {
 .choice-bar { justify-content: start; line-height: 1.32; border-color: var(--gold); }
 .choice-bar p { flex: 1 1 18rem; }
 .choice-bar .pile-row { width: 100%; }
+.choice-tools {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: .7rem;
+  font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.choice-tools .row-arrow { border: var(--hairline); border-radius: 50%; }
 .choice-bar .card:not(.action-card) { flex: 1 0 6.2rem; max-width: 9rem; }
 .choice-bar .card:not(.action-card) .ctitle { display: none; }
 .choice-bar .fx { margin-bottom: .46rem; }
@@ -1164,6 +1180,27 @@ kbd {
   #lineIndex { padding-inline: .1rem; }
   .front-label { letter-spacing: .05em; }
 }
+/* Increase the type and the space it needs together. Horizontal navigation
+   keeps the original order and the front at the same end of the row. */
+.large-cards .line .card, .large-cards .choice-bar .card:not(.action-card) {
+  --coin: 1.84rem; flex: 0 0 10rem; max-width: 10rem; padding: .4rem;
+}
+.large-cards :is(.line, .choice-bar) .crest .cat { font-size: .8rem; letter-spacing: .032em; }
+.large-cards :is(.line, .choice-bar) .glyph { width: 1.12rem; height: 1.12rem; }
+.large-cards :is(.line, .choice-bar) .cname { font-size: 1.24rem; }
+.large-cards :is(.line, .choice-bar) .wide-word .cname { font-size: 1.08rem; }
+.large-cards .line .ctitle { font-size: 1.04rem; }
+.large-cards :is(.line, .choice-bar) .fx { font-size: .98rem; line-height: 1.23; }
+.large-cards .valuation { font-size: 1rem; }
+.large-cards .mini { width: 8.75rem; --coin: 1.46rem; }
+.large-cards .mini .cname { font-size: .91rem; }
+.large-cards .faceups .badge { min-height: 44px; font-size: .94rem; }
+.large-cards :is(.hand, .choice-bar) .action-card { flex: 1 0 15rem; max-width: 23rem; padding: .95rem; }
+.large-cards :is(.hand, .choice-bar) .action-card .cat { font-size: .8rem; }
+.large-cards :is(.hand, .choice-bar) .action-card .cname { font-size: 1.38rem; }
+.large-cards :is(.hand, .choice-bar) .action-card .fx { font-size: 1.06rem; line-height: 1.32; }
+.large-cards :is(.hand, .choice-bar) .locked { font-size: .93rem; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }

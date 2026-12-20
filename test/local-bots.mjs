@@ -1,0 +1,200 @@
+// Keep the clock under test control. This exercises the real local driver,
+// including its timers, without a race between button clicks and bot moves.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from '../server/server.js';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const server = createServer().listen(0, '127.0.0.1');
+await once(server, 'listening');
+const url = 'http://127.0.0.1:' + server.address().port;
+const errors = [];
+let browser;
+
+async function table(width, pace, seed = 72) {
+  const touch = width < 700;
+  const page = await browser.newPage({
+    viewport: { width, height: 844 }, hasTouch: touch, isMobile: touch,
+  });
+  page.setDefaultTimeout(5500);
+  page.on('pageerror', e => errors.push(e.message));
+  const seedTime = 2147483647 + seed;
+  await page.clock.install({ time: new Date(seedTime - 60000) });
+  await page.goto(url);
+  await page.clock.pauseAt(new Date(seedTime));
+  const click = selector => touch ? page.tap(selector) : page.click(selector);
+  await click('#settingsBtn');
+  assert.equal(await page.inputValue('#botPace'), 'normal');
+  await page.selectOption('#botPace', pace);
+  await click('#modalClose');
+  await page.selectOption('#botCount', '1');
+  await click('#soloBtn');
+  await click('#controls .primary');
+  await click('#confirmMove');
+  await page.locator('#botNext').waitFor();
+  return { page, click };
+}
+
+async function largeCards(width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: width < 700 });
+  page.on('pageerror', e => errors.push(e.message));
+  page.setDefaultTimeout(5500);
+  await page.clock.setFixedTime(new Date(72));
+  await page.goto(url);
+  await page.tap('#soloBtn');
+  const metrics = () => page.evaluate(() => {
+    const size = sel => parseFloat(getComputedStyle(document.querySelector(sel)).fontSize);
+    const line = document.querySelector('#line');
+    return {
+      front: line.scrollWidth - line.clientWidth - line.scrollLeft,
+      name: size('#line .front .cname'),
+      effect: size('#line .fx'),
+      action: size('#hand .fx'),
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  const before = await metrics();
+  await page.tap('#settingsBtn');
+  await page.tap('#largeCards');
+  await page.tap('#modalClose');
+  const after = await metrics();
+  assert.ok(after.name > before.name && after.effect > before.effect && after.action > before.action);
+  assert.ok(after.front <= 1 && after.overflow <= 0);
+  assert.ok(await page.locator('#line .card, #hand .card').evaluateAll(cards =>
+    cards.every(c => c.scrollWidth <= c.clientWidth + 1 && c.scrollHeight <= c.clientHeight + 1)));
+  if (width < 700) {
+    await page.tap('#hand [data-card="a:ipo#0"]');
+    await page.tap('#controls .primary');
+    await page.tap('#confirmMove');
+    const next = page.getByRole('button', { name: 'Later choices' });
+    const prev = page.getByRole('button', { name: 'Earlier choices' });
+    const rows = page.locator('#choice .card');
+    assert.equal(await rows.count(), 3);
+    assert.match(await page.innerText('.choice-tools'), /of 3/);
+    assert.ok(await prev.isDisabled() && await next.isEnabled());
+    for (let i = 0; i < 2 && await next.isEnabled(); i++) {
+      const before = await page.locator('#choice .pile-row').evaluate(row => row.scrollLeft);
+      await next.tap();
+      await page.waitForFunction(x => document.querySelector('#choice .pile-row').scrollLeft > x, before);
+    }
+    await page.locator('.choice-tools button:last-child:disabled').waitFor();
+    assert.ok(await rows.last().evaluate(card => card.getBoundingClientRect().right <= innerWidth));
+    await prev.tap();
+    await page.locator('.choice-tools button:last-child:enabled').waitFor();
+    assert.equal(await page.locator('#confirmMove').count(), 0);
+    await page.setViewportSize({ width: 960, height });
+    await page.locator('.choice-tools').waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width, height });
+    await page.locator('.choice-tools').waitFor();
+  }
+  await page.reload();
+  await page.tap('#settingsBtn');
+  assert.ok(await page.isChecked('#largeCards'));
+  await page.tap('#modalClose');
+  await page.tap('#tutorialBtn');
+  await page.tap('#hand .lesson-next');
+  const target = page.locator('#line .lesson-next');
+  assert.equal(await target.getAttribute('data-card'), 'n:duke');
+  await page.keyboard.press(',');
+  await page.tap('#largeCards');
+  await page.keyboard.press('Escape');
+  assert.equal(await target.getAttribute('data-card'), 'n:duke');
+  assert.equal(await page.locator('#confirmMove').count(), 0);
+  await page.close();
+}
+
+async function newDay() {
+  const { page, click } = await table(1280, 'normal', 40);
+  for (let step = 0; step < 30 && !await page.isVisible('#continueDay'); step++) {
+    if (await page.isVisible('#botNext')) await click('#botNext');
+    else {
+      await click('#controls .primary');
+      await click('#confirmMove');
+    }
+  }
+  await page.locator('#continueDay').waitFor();
+  assert.equal(await page.locator('#botNext').count(), 1);
+  const board = () => page.locator('#players, #line, #log').allTextContents();
+  const before = await board();
+  await page.clock.fastForward(10000);
+  assert.deepEqual(await board(), before, 'first bot of Day 2 waits for the summary');
+  await click('#continueDay');
+  await page.clock.runFor(1000);
+  assert.notDeepEqual(await board(), before, 'closing the summary resumes local play');
+  await page.close();
+}
+
+try {
+  browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
+  for (const width of [1280, 390]) {
+    const { page, click } = await table(width, 'manual');
+    const board = () => page.locator('#players, #line, #log').allTextContents();
+    const before = await board();
+    await page.clock.fastForward(15000);
+    assert.deepEqual(await board(), before, 'manual waits indefinitely');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'botNext');
+    if (width === 390) await click('#botNext');
+    else await page.keyboard.press('Space');
+    assert.match(await page.innerText('#hint'), /plays Martyr Complex/);
+    assert.match(await page.innerText('#hintSub'), /Jeff Bezos/);
+    const afterTrick = await board();
+    assert.notDeepEqual(afterTrick, before);
+    await page.clock.fastForward(15000);
+    assert.deepEqual(await board(), afterTrick, 'exactly one step');
+    await click('#settingsBtn');
+    await page.selectOption('#botPace', 'relaxed');
+    await page.clock.fastForward(5000);
+    assert.deepEqual(await board(), afterTrick, 'the settings dialog pauses play');
+    await click('#modalClose');
+    await page.clock.runFor(1400);
+    assert.deepEqual(await board(), afterTrick, 'relaxed has a longer delay');
+    await click('#helpBtn');
+    await page.clock.fastForward(5000);
+    assert.deepEqual(await board(), afterTrick, 'reading Help pauses bots');
+    await click('#modalClose');
+    await page.clock.runFor(1999);
+    assert.deepEqual(await board(), afterTrick, 'closing restarts the full delay');
+    await page.clock.runFor(1);
+    assert.equal(await page.locator('#botNext').count(), 0);
+    assert.match(await page.innerText('#log'), /deposes Jeff Bezos/);
+    assert.match(await page.innerText('#hint'), /Your turn/);
+    await page.reload();
+    await click('#settingsBtn');
+    assert.equal(await page.inputValue('#botPace'), 'relaxed');
+    await page.close();
+    console.log(width, 'manual, single step, Help pause, resume and preference passed');
+  }
+
+  await newDay();
+  console.log('New day waits for the player before bot moves');
+  for (const size of [[320, 568], [390, 844], [844, 390], [1440, 900]]) await largeCards(...size);
+  console.log('Larger cards keep the front, fit the page and preserve the guided selection');
+
+  const { page, click } = await table(390, 'quick');
+  // Simulate tab visibility without relying on the headless window manager.
+  const hidden = value => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, value);
+  await hidden(true);
+  await page.clock.fastForward(10000);
+  assert.doesNotMatch(await page.innerText('#hint'), /Martyr Complex/);
+  await hidden(false);
+  await page.clock.runFor(300);
+  assert.match(await page.innerText('#hint'), /Martyr Complex/);
+  await click('.player-chip.you .scoreBtn');
+  await page.clock.fastForward(5000);
+  assert.equal(await page.locator('#botNext').count(), 1);
+  await click('#modalClose');
+  await click('#botNext');
+  await page.clock.fastForward(5000);
+  assert.equal(await page.locator('#botNext').count(), 0);
+  assert.match(await page.innerText('#hint'), /Your turn/);
+  await page.close();
+  assert.deepEqual(errors, []);
+  console.log('Quick play, score pause and skipping the wait passed');
+} finally {
+  await browser?.close();
+  server.closeAllConnections();
+  server.close();
+}

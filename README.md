@@ -65,6 +65,18 @@ At the end of the game, select any player's name to see their breakdown.
 In solo and pass-and-play games, **Play again** deals fresh cards to the
 same players. **Main menu** lets you change players or switch modes.
 
+### Card size and bot turns
+
+**Settings → Larger cards** gives portraits, names and effects more space.
+Use the arrows or scroll sideways to browse cards that no longer fit on
+the table. When a row of choices extends off screen, its counter and
+arrows help you reach the remaining cards without selecting one.
+
+Solo and pass-and-play bots pause when a dialog is open or the tab is
+hidden. **Local bot pace** lets you slow them down, speed them up or
+choose **Step by step** to advance each decision yourself. Use **Next
+step** to skip a wait at any pace. Online rooms keep their own timing.
+
 ### Tips and sound
 
 Hover over a card, score or button, or move keyboard focus to it. Tips
@@ -134,6 +146,7 @@ npx playwright install chromium
 node test/menu.mjs
 node test/browser-client.mjs
 node test/feedback.mjs
+node test/local-bots.mjs
 node test/online-browser.mjs
 node test/decisions.mjs
 node test/playthrough.mjs

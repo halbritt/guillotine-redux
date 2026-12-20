@@ -1,10 +1,10 @@
 // Reference material uses only the printed deck. Looking up a card must
 // work before the first deal and must never reveal another player's hand.
-import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220c';
-import { scorePublicPile } from '../shared/engine.js?v=20261220c';
+import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220d';
+import { scorePublicPile } from '../shared/engine.js?v=20261220d';
 import { portraits } from '../shared/portraits.js';
-import { cast } from './gallery.js?v=20261220c';
-import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220c';
+import { cast } from './gallery.js?v=20261220d';
+import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220d';
 
 const security = NOBLES.filter(c => c.pts === 'guards');
 const normalize = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
@@ -104,7 +104,8 @@ const controls = `<p>Tap or click to choose. Scroll sideways through the line, p
       ['H or ?', 'Open Help.'],
       ['/', 'Search cards.'],
       ['L', 'Open the Log.'],
-      [',', 'Open Settings for volume and tooltips.'],
+      ['Space', 'Advance a focused Next step button during a local bot turn.'],
+      [',', 'Change card size, bot pace, sound, motion and tips.'],
       ['M', 'Mute or unmute sound effects.'],
     ].map(([key, text]) => `<div><dt><kbd>${key}</kbd></dt><dd>${text}</dd></div>`).join('')}
   </dl>
