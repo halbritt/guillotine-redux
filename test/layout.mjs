@@ -108,6 +108,11 @@ async function check(engine) {
         const rect = el.getBoundingClientRect();
         return rect.top >= -1 && rect.bottom <= innerHeight + 1;
       }), 'Review visible at ' + width + '×' + height);
+      assert.ok(await page.locator('#choice').evaluate(choice => {
+        const top = choice.getBoundingClientRect().top;
+        const bottom = document.querySelector('.turn-bar').getBoundingClientRect().bottom;
+        return bottom - top > innerHeight || top >= -1;
+      }), 'Show the choices and review together when they fit at ' + width + '×' + height);
     };
     await checkReview(320, 568);
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -117,6 +122,8 @@ async function check(engine) {
     await review.evaluate(el => el.scrollIntoView({ block: 'center' }));
     await settle();
     await checkReview(568, 320);
+    await checkReview(320, 568);
+    await checkReview(844, 390);
     await checkReview(390, 844);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#confirmMove').count(), 0);

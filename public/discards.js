@@ -1,5 +1,5 @@
-import { esc, icon, trickType } from './ui.js?v=20261220t';
-import { searchCards } from './guide.js?v=20261220t';
+import { esc, icon, trickType } from './ui.js?v=20261220u';
+import { searchCards } from './guide.js?v=20261220u';
 
 export function deckPanel(choosing) {
   return `${choosing ? '<p>Choose a trick to review before adding it to your hand.</p>'

@@ -1,24 +1,24 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220t';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220t';
-import { botStep } from '/shared/ai.js?v=20261220t';
-import { actingSeat, advanceBots } from './pace.js?v=20261220t';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220t';
+import { createTutorial } from '/shared/tutorial.js?v=20261220u';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220u';
+import { botStep } from '/shared/ai.js?v=20261220u';
+import { actingSeat, advanceBots } from './pace.js?v=20261220u';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220u';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220t';
-import { createTooltips } from './tooltips.js?v=20261220t';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220t';
-import { reviewMarkup } from './confirmation.js?v=20261220t';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220t';
-import { deckPanel, renderDiscards } from './discards.js?v=20261220t';
-import { openGuide } from './guide.js?v=20261220t';
-import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220t';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220t';
-import { createSeatBar, playerName } from './players.js?v=20261220t';
-import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220t';
-import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220t';
-import { createReader } from './reader.js?v=20261220t';
-import { setupGallery } from './gallery.js?v=20261220t';
+import { createSounds, turnSounds } from './sounds.js?v=20261220u';
+import { createTooltips } from './tooltips.js?v=20261220u';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220u';
+import { reviewMarkup } from './confirmation.js?v=20261220u';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220u';
+import { deckPanel, renderDiscards } from './discards.js?v=20261220u';
+import { openGuide } from './guide.js?v=20261220u';
+import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220u';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220u';
+import { createSeatBar, playerName } from './players.js?v=20261220u';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220u';
+import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220u';
+import { createReader } from './reader.js?v=20261220u';
+import { setupGallery } from './gallery.js?v=20261220u';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -1031,6 +1031,14 @@ function keepReviewInView() {
   const target = bar.offsetHeight <= innerHeight ? bar
     : controls.offsetHeight <= innerHeight ? controls : document.activeElement;
   target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  // Use spare height below the review to bring the chosen card back
+  // into view. Keep both buttons visible even on a short screen.
+  const choice = $('#choice');
+  if (target === bar && choice.querySelector('.selected')) {
+    const room = innerHeight - bar.getBoundingClientRect().bottom;
+    const hidden = -choice.getBoundingClientRect().top;
+    if (room > 0 && hidden > 0) window.scrollBy({ top: -Math.min(room, hidden), behavior: 'instant' });
+  }
 }
 
 // Follow a focused review through rotation, unless the player has
