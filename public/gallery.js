@@ -1,6 +1,6 @@
 // The gallery represents distinct illustrations. The five Security cards
 // share a portrait. Show variable values as if collected into an empty pile.
-import { NOBLES, CATEGORIES } from '/shared/cards.js?v=20261219c';
+import { NOBLES, CATEGORIES } from '/shared/cards.js?v=20261220a';
 import { portraits } from '/shared/portraits.js';
 
 const seen = new Set();

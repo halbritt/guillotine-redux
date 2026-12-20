@@ -133,9 +133,18 @@ try {
       assert.match(await p.locator('#modalBody').innerText(), /Guest.*Day 2/);
       await press(p.locator('#modalClose'));
     }
+    await press(host.locator('[data-seat="1"] .scoreBtn'));
+    await host.locator('.empty-pile').waitFor();
     await press(guest.locator('#controls .primary'));
     await confirm(guest);
     await host.locator('#controls .primary').waitFor();
+    // Keeping a pile open while a remote move arrives updates it in place.
+    await host.locator('.score-entry').first().waitFor();
+    assert.equal(await host.locator('.day-split b').count(), 2);
+    const score = Number(await guest.locator('.you .scoreBtn').textContent());
+    assert.equal(await host.locator('.score-heading h2').innerText(),
+      'Guest · ' + score + (Math.abs(score) === 1 ? ' point' : ' points'));
+    await press(host.locator('#modalClose'));
     for (const p of [host, guest]) {
       const cards = await hand(p);
       await p.reload();

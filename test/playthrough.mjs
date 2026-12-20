@@ -10,7 +10,7 @@ await once(server, 'listening');
 const url = 'http://127.0.0.1:' + server.address().port;
 let browser;
 
-async function play(mixed) {
+async function play(mixed, rematch) {
   const width = mixed ? 390 : 1280;
   const page = await browser.newPage({ viewport: { width, height: 844 }, isMobile: mixed, hasTouch: mixed });
   page.setDefaultTimeout(9000);
@@ -96,10 +96,38 @@ async function play(mixed) {
     assert.match(await page.locator('#modalBody').innerText(), /share the win/);
     assert.equal(await page.locator('#hand .card').count(), 0);
   } else assert.equal(results.length, 2);
+  await click('.winner button');
+  await page.getByRole('dialog', { name: 'Score pile' }).waitFor();
+  const split = await page.locator('.day-split b').allTextContents();
+  assert.equal(split.length, 3);
+  assert.equal(split.reduce((total, n) => total + Number(n), 0), results[0][1]);
+  const totals = await page.locator('.score-group h3 .num').allTextContents();
+  assert.equal(totals.reduce((total, n) => total + Number(n), 0), results[0][1]);
+  assert.equal(await page.locator('#scoreContents .hand').count(), 0);
+  if (mixed) await click('#returnResults');
+  else await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Final scores' }).waitFor();
+  assert.ok(await page.locator('.winner button').first().evaluate(el => el === document.activeElement));
   await page.keyboard.press('Escape');
   await click('#controls .primary');
   await page.getByRole('dialog', { name: 'Final scores' }).waitFor();
-  await click('#againBtn');
+  if (rematch) {
+    await page.clock.setFixedTime(new Date(40));
+    await click('#rematchBtn');
+    if (mixed) {
+      await page.locator('#revealSeat').waitFor();
+      assert.equal(await page.locator('#modalBody *, #hand .card, #line .card').count(), 0);
+      await click('#revealSeat');
+    }
+    assert.match(await page.locator('#lineMeta').innerText(), /Day 1/);
+    assert.equal(await page.locator('#line .front').getAttribute('data-card'), 'n:spy');
+    assert.equal(await page.locator('#hand .card').count(), 5);
+    assert.deepEqual(await page.locator('.player-chip .p-name').allTextContents(),
+      mixed ? ['Lin', 'Jules', 'Madame Defarge'] : ['Lin', 'Madame Defarge']);
+    assert.ok((await page.locator('.scoreBtn').allTextContents()).every(n => n === '0'));
+    await click('#homeBtn');
+    await click('#leaveConfirm');
+  } else await click('#againBtn');
   await page.locator('#soloBtn').waitFor();
   assert.equal(await page.locator('#hand .card').count(), 0);
   assert.deepEqual(errors, []);
@@ -108,7 +136,7 @@ async function play(mixed) {
 }
 try {
   browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
-  await Promise.all([play(true), play(false)]);
+  await Promise.all([play(true, true), play(false, false), play(false, true)]);
 } finally {
   await browser?.close();
   server.closeAllConnections();

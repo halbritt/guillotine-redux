@@ -1,17 +1,16 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261219c';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261219c';
-import { botStep } from '/shared/ai.js?v=20261219c';
-import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261219c';
+import { createTutorial } from '/shared/tutorial.js?v=20261220a';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220a';
+import { botStep } from '/shared/ai.js?v=20261220a';
+import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220a';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261219c';
-import { createTooltips } from './tooltips.js?v=20261219c';
-import { setupGallery } from './gallery.js?v=20261219c';
+import { createSounds, turnSounds } from './sounds.js?v=20261220a';
+import { createTooltips } from './tooltips.js?v=20261220a';
+import { chain, esc, glyph, icon, signed, symbols } from './ui.js?v=20261220a';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220a';
+import { setupGallery } from './gallery.js?v=20261220a';
 
 const $ = (s) => document.querySelector(s);
-const icon = name => `<svg class="icon" aria-hidden="true"><use href="/icons.svg#${name}"/></svg>`;
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
 function preference(key) {
   try { return localStorage.getItem('gr-' + key); } catch { return null; }
 }
@@ -114,6 +113,7 @@ function makeSoloDriver(name, botCount, { lesson = false, seats = [] } = {}) {
   let timer = null;
   const d = {
     you: 0,
+    rematch: lesson ? null : () => makeSoloDriver(name, botCount, { seats }),
     emit() {
       const who = activeSeat();
       if (seats.length && state.phase !== 'gameover' && state.players[who].type === 'human' && revealed !== who) {
@@ -287,27 +287,15 @@ function onView(v, baseline = false) {
   const day = v.dayResults?.at(-1);
   if (day && day.day > dayShown && v.phase !== 'gameover') {
     dayShown = day.day;
-    const totals = day.totals.map((total, i) => `<li><strong>${esc(v.players[i].name)}</strong>
-      <span class="num">${total} total <small>${signed(day.deltas[i])} today</small></span></li>`).join('');
-    openModal(`<ul class="standings">${totals}</ul><h3>${esc(v.players[v.current].name)} is up on Day ${v.day}</h3>
-      <p>You keep your hand, face-up effects and score pile.</p>
-      <button type="button" class="btn primary" id="continueDay">Back to the table</button>`, `Day ${day.day} results`);
+    openModal(daySummary(v, day), `Day ${day.day} results`, 'day');
     $('#continueDay').onclick = closeModal;
+  } else if ($('#scoreContents')) {
+    renderScore(Number($('#scoreContents').dataset.player));
   }
 }
 
 const myTurn = () => view && view.phase !== 'gameover' && view.you !== null && view.current === view.you && !view.pendingChoice;
 
-// Distinct silhouettes keep the categories legible without color or emoji fonts.
-const symbols = {
-  purple: ['Tech', 'M3 6l5 5 4-8 4 8 5-5-3 11H6zM6 21h12'],
-  blue: ['Media', 'M8 20l4-11 4 11M9 17h6M8 5q-4 4 0 8M16 5q4 4 0 8M5 2q-7 7 0 14M19 2q7 7 0 14M12 8v1'],
-  green: ['Politics', 'M2 12h20M3 20h18M6 15v3m4-3v3m4-3v3m4-3v3M5 12a7 7 0 0 1 14 0M12 4V2'],
-  red: ['Finance', 'M3 3h18v18H3zM7 12a5 5 0 1 1 10 0 5 5 0 1 1-10 0M12 12V8m0 4 4 2m-4-2-4 2'],
-  grey: ['People', 'M2 12 12 3l10 9M5 10v11h5v-7h4v7h5V10'],
-};
-const glyph = path => `<svg viewBox="0 0 24 24" class="glyph" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
-const chain = glyph('M10 8l4-4a4 4 0 0 1 6 6l-4 4M8 10l-4 4a4 4 0 0 0 6 6l4-4M8 16l8-8');
 const NEED_NOBLE = ['moveF', 'moveB', 'toFront', 'discardNoble', 'replaceNoble'];
 const NEED_PLAYER = ['afterYou', 'tough', 'callous', 'rush', 'swapHands', 'missingHeads', 'missed', 'peekDiscard'];
 
@@ -574,7 +562,7 @@ function render() {
     }));
     score.addEventListener('click', (e) => {
       e.stopPropagation();
-      openModal(`<h2>${esc(p.name)} · ${p.score} points</h2>${breakdown(p)}`, 'Score pile');
+      openScore(i);
     });
     if (driver?.isHost && driver.replaceSeat && !p.isYou && p.type !== 'bot' && v.phase !== 'gameover') {
       const rb = document.createElement('button');
@@ -861,8 +849,6 @@ function nobleClicked(c, el) {
   }
   inspect(c, el);
 }
-
-const signed = n => n > 0 ? '+' + n : String(n);
 
 // Keep the order shown on a distance button identical to the confirmation.
 function movedLine(card, figure, distance) {
@@ -1312,27 +1298,47 @@ function inspect(c, source) {
   }
 }
 
-function breakdown(player) {
-  const lines = player.breakdown.map(b => `<div>${esc(b.label)}<span class="num">${signed(b.value)}</span></div>`);
-  return `<div class="breakdown-body">${lines.join('') || 'Nothing deposed yet.'}</div>`;
+function renderScore(seat) {
+  const content = $('#scoreContents');
+  const size = view.players.length;
+  content.dataset.player = seat;
+  $('#pileIndex').textContent = `Player ${seat + 1} of ${size}`;
+  content.innerHTML = scoreDetails(view, seat);
+}
+
+function openScore(seat, fromResults = false) {
+  openModal(`<div class="score-pages">
+      <button class="nav-btn prev" type="button" aria-label="Previous player">${icon('left')}</button>
+      ${fromResults ? '<button class="nav-btn" type="button" id="returnResults">Final scores</button>' : ''}
+      <span id="pileIndex"></span>
+      <button class="nav-btn next" type="button" aria-label="Next player">${icon('right')}</button>
+    </div>
+    <div id="scoreContents"></div>`, 'Score pile', 'score');
+  renderScore(seat);
+  if (fromResults) $('#returnResults').onclick = () => {
+    showGameOver(view, true);
+    focusElement($(`[data-pile="${seat}"]`));
+  };
+  const move = offset => {
+    seat = (seat + offset + view.players.length) % view.players.length;
+    renderScore(seat);
+    $('.modal-card').scrollTop = 0;
+  };
+  $('.score-pages .prev').onclick = () => move(-1);
+  $('.score-pages .next').onclick = () => move(1);
 }
 
 let gameOverShownFor = -1;
 function showGameOver(v, reopen = false) {
   if (!reopen && gameOverShownFor === v.version) return;
   gameOverShownFor = v.version;
-  const rows = v.players.map((p, i) => ({ ...p, win: v.winners.includes(i) }))
-    .sort((a, b) => b.score - a.score || b.pile.length - a.pile.length);
-  let html = `${icon('crown')}<h2>${rows.filter((r) => r.win).map((r) => esc(r.name)).join(' & ')} win${v.winners.length > 1 ? '' : 's'} the Revolution</h2>
-    <p>${esc(v.resultText || '')}</p><table class="score-table"><thead><tr><th>Player</th><th>Deposed</th><th>Points</th></tr></thead><tbody>`;
-  for (const r of rows) html += `<tr class="${r.win ? 'winner' : ''}"><td>${esc(r.name)}</td><td class="num">${r.pile.length}</td><td class="num">${r.score}</td></tr>`;
-  html += '</tbody></table>';
-  for (const r of rows) {
-    html += `<details class="breakdown"><summary>${esc(r.name)} · ${r.score} points</summary>${breakdown(r)}</details>`;
+  const exit = returnRoom ? 'Return to room' : returnLocal ? 'Return to game' : 'Main menu';
+  openModal(finalScores(v, !!driver.rematch, exit), 'Final scores', 'results');
+  for (const button of document.querySelectorAll('[data-pile]')) {
+    button.onclick = () => openScore(Number(button.dataset.pile), true);
   }
-  html += '<p><button class="btn primary" id="againBtn">Another Tribunal</button></p>';
-  openModal(html, 'Final scores', 'results');
-  $('#againBtn')?.addEventListener('click', () => $('#homeBtn').click());
+  $('#againBtn').onclick = leaveTable;
+  if (driver.rematch) $('#rematchBtn').onclick = () => startLocal(driver.rematch());
 }
 
 const HELP = `<p>Collect the most points in three days. If scores tie, the player with the most figures wins. If those counts tie too, share the win.</p>
@@ -1833,10 +1839,15 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (!$('#modal').hidden) {
-    if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if ($('#returnResults')) $('#returnResults').click();
+      else closeModal();
+    }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey) {
       const direction = e.key === 'ArrowLeft' ? '.prev' : '.next';
-      $('.gallery-nav ' + direction)?.click();
+      const browse = $(':is(.gallery-nav, .score-pages) ' + direction);
+      if (browse) { e.preventDefault(); browse.click(); }
     }
     if (e.key === 'Tab') {
       const focusable = [...$('#modal').querySelectorAll('button, input, select, summary, a[href]')].filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);

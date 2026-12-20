@@ -139,7 +139,14 @@ try {
     })));
     await click('[data-seat="0"] .scoreBtn');
     assert.match(await loc('#modalBody').innerText(), /Ada.*8 points/);
+    assert.equal(await page.locator('.score-entry img').count(), 2);
+    assert.match(await loc('.score-entry').textContent(), /Sergey Brin & Larry Page.*Pair bonus.*\+2.*\+8/s);
+    await key('ArrowRight');
+    assert.match(await loc('.score-heading').innerText(), /Bo/);
+    await click('.score-pages .prev');
+    assert.match(await loc('.score-heading').innerText(), /Ada/);
     await cancel();
+    assert.ok(await loc('[data-seat="0"] .scoreBtn').evaluate(el => el === document.activeElement));
 
     await start(64);
     await click('#controls .primary');

@@ -50,7 +50,13 @@ Use **1–9** to pick a trick, **S** to skip, arrow keys to move focus,
 **H** or **?**, the Log with **L**, and Settings with **,**. Scroll the
 hand and line sideways on smaller screens or use the arrow buttons.
 **Front** returns to the next figure. Tap the day to check the decks and
-read discarded tricks. Tap a score for the breakdown.
+read discarded tricks. Tap a score to see which figures, sets and face-up
+tricks count toward it. The arrows switch between players. From Day 2,
+the score sheet also shows how many points each day added or cost you.
+
+At the end of the game, select any player's name to see their breakdown.
+In solo and pass-and-play games, **Play again** deals fresh cards to the
+same players. **Main menu** lets you change players or switch modes.
 
 ### Tips and sound
 
