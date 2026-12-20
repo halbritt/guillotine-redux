@@ -1,19 +1,19 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220h';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220h';
-import { botStep } from '/shared/ai.js?v=20261220h';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220h';
+import { createTutorial } from '/shared/tutorial.js?v=20261220i';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220i';
+import { botStep } from '/shared/ai.js?v=20261220i';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220i';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220h';
-import { createTooltips } from './tooltips.js?v=20261220h';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220h';
-import { reviewMarkup } from './confirmation.js?v=20261220h';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220h';
-import { openGuide } from './guide.js?v=20261220h';
-import { eventText, logPanel, renderLog } from './log.js?v=20261220h';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220h';
-import { createSeatBar, playerName } from './players.js?v=20261220h';
-import { setupGallery } from './gallery.js?v=20261220h';
+import { createSounds, turnSounds } from './sounds.js?v=20261220i';
+import { createTooltips } from './tooltips.js?v=20261220i';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220i';
+import { reviewMarkup } from './confirmation.js?v=20261220i';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220i';
+import { openGuide } from './guide.js?v=20261220i';
+import { eventText, logPanel, renderLog } from './log.js?v=20261220i';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220i';
+import { createSeatBar, playerName } from './players.js?v=20261220i';
+import { setupGallery } from './gallery.js?v=20261220i';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -108,6 +108,8 @@ let returnLocal = null;
 let protectUntil = 0;
 let lastLog = [];
 let actionNote = '';
+let freshTricks = new Set();
+let pinnedDraw;
 const actionLine = () => view.actionLine || view.line;
 
 
@@ -293,6 +295,10 @@ function onView(v, baseline = false) {
   if (!baseline && changed) sounds.play(...turnSounds(view, v));
   view = v;
   if (!changed) return;
+  const fresh = newTricks(baseline ? null : previous, v, freshTricks);
+  const arrival = [...fresh].find(uid => !freshTricks.has(uid));
+  if (arrival || !fresh.has(pinnedDraw)) pinnedDraw = arrival;
+  freshTricks = fresh;
   clearToast();
   sel = null;
   confirmation = null;
@@ -500,6 +506,10 @@ function showFront() {
   rememberLinePosition();
 }
 
+function drawnCard(hand) {
+  if (pinnedDraw) return [...hand.children].find(card => card.dataset.card === pinnedDraw);
+}
+
 // The line runs from back to front. Keep the front in view on resize
 // unless the player has deliberately browsed toward the back.
 const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => {
@@ -512,6 +522,15 @@ const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => 
     // A queued scroll event can arrive after a resize but before the
     // observer. Preserve a pinned front in either callback.
     if (line && max !== lastMax && !$('#frontBtn').classList.contains('away')) showFront();
+    // Keep a newly dealt trick readable through rotation. A player who
+    // swipes away gets to keep their place through the other turns.
+    const draw = !line && drawnCard(row);
+    if (draw) {
+      if (max !== lastMax) revealInRow(row, draw);
+      const box = row.getBoundingClientRect();
+      const card = draw.getBoundingClientRect();
+      if (card.left < box.left - 1 || card.right > box.right + 1) pinnedDraw = undefined;
+    }
     lastMax = max;
     controls.hidden = max <= 1;
     back.disabled = row.scrollLeft <= 1;
@@ -547,10 +566,16 @@ function render() {
   tips.clear();
   const v = view;
   const steps = [...$('#turnSteps').children];
-  steps.forEach(step => step.removeAttribute('aria-current'));
   // Both tricks and collections can pause for a decision. Draw is automatic.
   const collecting = v.phase === 'collect' || ['clown', 'discardAction'].includes(v.pendingChoice?.type);
-  if (v.phase !== 'gameover') steps[collecting ? 1 : 0].setAttribute('aria-current', 'step');
+  const current = v.phase === 'gameover' ? steps.length : collecting ? 1 : 0;
+  steps.forEach((step, i) => {
+    step.classList.toggle('done', i < current);
+    if (i === current) step.setAttribute('aria-current', 'step');
+    else step.removeAttribute('aria-current');
+    const label = ['Action', 'Depose', 'Draw automatically'][i];
+    step.setAttribute('aria-label', i < current ? label + ', complete' : label);
+  });
   const previous = markFocus();
   const sameLine = renderedVersion === v.version;
   renderedVersion = v.version;
@@ -717,10 +742,10 @@ function render() {
   const hand = $('#hand');
   hand.scrollLeft = oldHandScroll;
   if (!sameLine) {
-    const playable = hand.querySelector('.targetable');
-    if (playable) {
-      revealInRow(hand, playable);
-      roving.set('hand', playable.dataset.card);
+    const first = freshTricks.size ? drawnCard(hand) : hand.querySelector('.targetable');
+    if (first) {
+      revealInRow(hand, first);
+      roving.set('hand', first.dataset.card);
     }
   }
   for (const update of updateRows) update();
@@ -763,8 +788,8 @@ function renderHand(v) {
     hand.innerHTML = '<span class="hand-empty">Hands are private.</span>';
     return;
   }
-  const { cards, hold, discarding, available } = handFor(v, tutorial);
-  for (const { card: c, block, position } of cards) {
+  const { cards, hold, discarding, available } = handFor(v, tutorial, freshTricks);
+  for (const { card: c, block, position, fresh } of cards) {
     const button = cardEl(c, {
       targetable: !block,
       selected: sel?.uid === c.uid,
@@ -785,6 +810,10 @@ function renderHand(v) {
       },
     });
     if (position <= 9) button.querySelector('.cat').dataset.position = position;
+    if (fresh) {
+      button.insertAdjacentHTML('beforeend', '<span class="fresh-tag">New</span>');
+      button.setAttribute('aria-label', 'New. ' + button.getAttribute('aria-label'));
+    }
     hand.append(button);
   }
   if (!mine.hand.length) hand.innerHTML = '<span class="hand-empty">No tricks left — the line decides.</span>';
@@ -793,6 +822,9 @@ function renderHand(v) {
   else {
     const shortcut = available ? '<span> · Press 1–9 to select</span>' : '';
     $('#handCue').innerHTML = `${available} playable${shortcut}`;
+  }
+  if (freshTricks.size) {
+    $('#handCue').insertAdjacentHTML('afterbegin', `<strong>${freshTricks.size} new</strong> `);
   }
 }
 
@@ -1383,6 +1415,8 @@ function help() {
 $('#helpBtn').addEventListener('click', help);
 
 function clearBoard() {
+  freshTricks.clear();
+  pinnedDraw = undefined;
   choiceSize?.disconnect();
   choiceSize = null;
   for (const id of ['hand', 'handCue', 'handCount', 'choice', 'controls', 'log', 'seatNav', 'players', 'line',
@@ -1596,7 +1630,7 @@ function browseList(e) {
 }
 
 function refreshHandList() {
-  renderHandList(handFor(view, tutorial), sel?.uid, focusElement);
+  renderHandList(handFor(view, tutorial, freshTricks), sel?.uid, focusElement);
 }
 
 function openHandList() {
@@ -1604,6 +1638,8 @@ function openHandList() {
   openModal(handPanel, 'Your hand', 'hand');
   refreshHandList();
   const list = $('#trickIndex');
+  const start = list.querySelector('[aria-current]') || list.querySelector('.fresh-tag')?.closest('li');
+  start?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   list.onkeydown = browseList;
   $('#trickFilters').onclick = e => {
     const button = e.target.closest('button');

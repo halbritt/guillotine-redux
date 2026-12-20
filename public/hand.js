@@ -1,7 +1,7 @@
 // The table, the hand list and the card tips share a single preview.
 // Only the engine commits a move. Never use another player's private cards.
-import { CATEGORIES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220h';
-import { esc, icon, NEED_PLAYER, symbols, trickType } from './ui.js?v=20261220h';
+import { CATEGORIES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220i';
+import { esc, icon, NEED_PLAYER, symbols, trickType } from './ui.js?v=20261220i';
 
 export const NEED_NOBLE = ['moveF', 'moveB', 'toFront', 'discardNoble', 'replaceNoble'];
 
@@ -103,12 +103,26 @@ function cardBlock(v, c, tutorial) {
   return null;
 }
 
-export function handFor(v, tutorial = false) {
+// A new trick can come from a draw, a discard pile or another hand.
+// Compare private snapshots of this seat only. Forget earlier marks when
+// the player acts, and never carry a hand through a pass-and-play cover.
+export function newTricks(previous, view, marked = new Set()) {
+  const seat = view.you;
+  const hand = view.players[seat]?.hand;
+  if (!previous || previous.you !== seat || !hand || view.phase === 'gameover') return new Set();
+  const before = previous.players[seat]?.hand;
+  if (!before) return new Set();
+  const known = new Set(before.map(c => c.uid));
+  const acting = previous.current === seat && previous.phase === 'action' && !previous.pendingChoice;
+  return new Set(hand.filter(c => !known.has(c.uid) || (!acting && marked.has(c.uid))).map(c => c.uid));
+}
+
+export function handFor(v, tutorial = false, fresh = new Set()) {
   const hand = v.players[v.you]?.hand || [];
   const discarding = !!v.pendingChoice?.yours && v.pendingChoice.type === 'discardAction';
   const hold = discarding || !hand.length ? null : turnBlock(v, tutorial);
   const cards = hand.map((card, index) => ({
-    card, position: index + 1, block: discarding ? null : hold || cardBlock(v, card, tutorial),
+    card, position: index + 1, fresh: fresh.has(card.uid), block: discarding ? null : hold || cardBlock(v, card, tutorial),
   }));
   const available = cards.filter(item => !item.block).length;
   return { cards, hold, discarding, available };
@@ -121,11 +135,11 @@ export const handPanel = `<div id="trickFilters" class="guide-nav" role="group" 
   <p id="handNote" role="status"></p>
   <ol id="trickIndex" aria-label="Cards in your hand" tabindex="0"></ol>`;
 
-function trickRow({ card, position, block }, common, selected) {
+function trickRow({ card, position, block, fresh }, common, selected) {
   const [symbol, label] = trickType(card);
   const chosen = selected === card.uid;
   const heading = `<span class="trick-key">${position}</span>
-    <span class="trick-copy"><strong>${esc(card.name)}</strong>${esc(card.text)}
+    <span class="trick-copy">${fresh ? '<span class="fresh-tag">New</span>' : ''}<strong>${esc(card.name)}</strong>${esc(card.text)}
       ${block && !common ? `<span class="trick-reason">${icon('lock')}${esc(block.reason)}</span>` : ''}
       ${chosen ? '<span class="trick-chosen">Selected</span>' : ''}</span>`;
   if (block) return `<li><div class="trick-row inactive">${heading}</div></li>`;

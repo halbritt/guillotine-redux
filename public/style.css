@@ -874,6 +874,12 @@ body[data-screen="game"] footer { display: none; }
 .turn-steps li:not(:last-child)::after { content: ""; width: 1rem; border-top: 1px dashed #d7cfb980; }
 .turn-steps [aria-current] { color: var(--gold); }
 .turn-steps [aria-current]::before { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+.turn-steps .done { color: #bce9cf; }
+.turn-steps .done::before { content: '✓'; border-color: #bce9cf; color: #0c302a; background: #bce9cf; }
+.auto-draw {
+  border: 1px solid #bed2c673; padding: .12rem .27rem; border-radius: .3rem;
+  font-size: .72rem; letter-spacing: .04em; text-transform: uppercase;
+}
 .row-tools { gap: .15rem; }
 .row-arrow, .front-label { min-height: 44px; min-width: 44px; border-radius: 7px; justify-content: center; }
 .row-arrow .icon { width: 1.2rem; }
@@ -1073,6 +1079,13 @@ kbd {
 #handCount { font: 750 .86rem var(--sans); border: var(--hairline); border-radius: 50%; min-width: 1.62rem; text-align: center; padding-block: .16rem; }
 #handCount:empty { display: none; }
 #handCue { margin-left: auto; font-size: .84rem; color: var(--quiet); }
+#handCue strong { padding: .15rem .44rem; margin-right: .4rem; font-weight: 800; color: var(--ink); background: var(--gold); border-radius: .38rem; white-space: nowrap; }
+.fresh-tag {
+  display: block; color: #fff7e4; background: #94291a; border-radius: .3rem; padding: .18rem .46rem;
+  text-transform: uppercase; font: 800 .72rem/1.16 var(--sans); letter-spacing: .05em;
+}
+.trick-copy .fresh-tag { float: right; margin: 0 0 .2rem .45rem; }
+.hand .fresh-tag { position: absolute; left: .68rem; top: -.5rem; }
 .hand .card { flex: 1 0 11rem; max-width: 19.6rem; }
 :is(.action-card, .trick-row) { --cat: #125545; }
 .action-card {
@@ -1165,6 +1178,9 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
   .trick-copy strong { font-size: 1rem; }
   .trick-key { width: 1.38rem; height: 1.38rem; }
   .trick-kind .icon { width: 1.14rem; height: 1.14rem; }
+}
+@media (max-width: 410px) {
+  #handCue strong { display: block; width: max-content; margin: 0 0 .15rem auto; }
 }
 @media (max-width: 360px) {
   #handIndex { padding: 0; gap: .24rem; }
@@ -1365,6 +1381,7 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
   .hand-heading { min-height: 44px; margin-top: .16rem; }
   .hand-heading h3 { font-size: 1.08rem; }
   #handCue { font-size: .74rem; line-height: 1.25; text-align: right; }
+  #handCue strong { padding: .05rem .38rem; margin-right: .17rem; }
   .hand .card { flex: 0 0 clamp(10.4rem, 43vw, 12.4rem); }
   .action-card { padding: .72rem; min-height: 8.75rem; }
   .action-card .cat { font-size: .59rem; letter-spacing: .04em; gap: .26rem; }

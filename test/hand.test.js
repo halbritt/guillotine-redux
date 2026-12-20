@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, viewFor } from '../shared/engine.js';
+import { createGame, doCollect, endActionPhase, playAction, viewFor } from '../shared/engine.js';
 import { createTutorial } from '../shared/tutorial.js';
-import { figureLegal, handFor, playerLegal } from '../public/hand.js';
+import { figureLegal, handFor, newTricks, playerLegal } from '../public/hand.js';
 
 const deal = seed => createGame({ seed, players: [{ id: 'a', name: 'Ada' }, { id: 'b', name: 'Bo' }] });
 
@@ -67,4 +67,52 @@ test('player targets respect public pile and hand counts, including an empty riv
   assert.equal(playerLegal(v, 1, 'peekDiscard'), false);
   assert.equal(playerLegal(v, 1, 'missed'), true);
   assert.equal(handFor(v).cards[0].block, null);
+});
+
+test('new tricks include bonus draws, survive rival turns and clear when their owner acts', () => {
+  const state = createTutorial('Ada');
+  state.line = ['n:lady', 'n:duke', 'n:lord'];
+  const opening = viewFor(state, 0);
+  endActionPhase(state, 0);
+  doCollect(state, 0);
+  const waiting = viewFor(state, 0);
+  const fresh = newTricks(opening, waiting);
+  assert.deepEqual([...fresh], state.players[0].hand.slice(-2));
+  assert.deepEqual(handFor(waiting, false, fresh).cards.filter(c => c.fresh).map(c => c.position), [6, 7]);
+  endActionPhase(state, 1);
+  doCollect(state, 1);
+  const next = viewFor(state, 0);
+  assert.deepEqual(newTricks(waiting, next, fresh), fresh);
+  endActionPhase(state, 0);
+  assert.equal(newTricks(next, viewFor(state, 0), fresh).size, 0);
+});
+
+test('a swap marks only cards new to this seat and forgets them at a handoff', () => {
+  const state = deal(10);
+  const mine = viewFor(state, 0);
+  const theirs = viewFor(state, 1);
+  playAction(state, 0, 'a:databroker#0', { player: 1 });
+  const received = viewFor(state, 0);
+  const fresh = newTricks(mine, received);
+  assert.equal(fresh.size, 5);
+  assert.deepEqual([...fresh], theirs.players[1].hand.map(c => c.uid));
+  assert.equal(newTricks(null, received, fresh).size, 0);
+  assert.equal(newTricks(theirs, received, fresh).size, 0);
+  assert.equal(newTricks(mine, viewFor(state), fresh).size, 0);
+  assert.equal(newTricks(mine, { ...received, phase: 'gameover' }, fresh).size, 0);
+});
+
+test('an extra draw keeps new cards marked, while a card that leaves the hand loses its mark', () => {
+  const state = createTutorial();
+  state.phase = 'collect';
+  const before = viewFor(state, 0);
+  const hand = state.players[0].hand;
+  const removed = hand.shift();
+  const kept = hand[0];
+  const incoming = state.actionDeck.pop();
+  hand.push(incoming);
+  const after = viewFor(state, 0);
+  const earlier = new Set([removed, kept]);
+  assert.deepEqual([...newTricks(before, after, earlier)], [kept, incoming]);
+  assert.deepEqual([...earlier], [removed, kept]);
 });

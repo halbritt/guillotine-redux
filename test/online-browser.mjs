@@ -122,9 +122,14 @@ try {
     await press(guest.locator('#modalClose'));
     assert.equal(await guest.locator('#players .pile-row .card').count(), 1);
     assert.equal((await hand(host)).length, 5);
+    const drawn = host.locator('#hand .card:has(.fresh-tag)');
+    assert.equal(await drawn.count(), 1);
+    assert.ok(!initial.includes(await drawn.getAttribute('data-card')));
+    assert.equal(await guest.locator('.fresh-tag').count(), 0);
     await host.reload();
     await host.locator('#players .pile-row .card').waitFor();
     assert.equal((await hand(host)).length, 5);
+    assert.equal(await drawn.count(), 0, 'a reconnect does not present the whole hand as new');
     // An offline guest will miss the live replacement event.
     const oldRoom = guest.url();
     await guest.goto('about:blank');

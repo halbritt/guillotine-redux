@@ -66,6 +66,10 @@ blocked card explains why. Use **Playable** to narrow the list, then
 choose a trick to review on the table. You still confirm each move.
 If you must discard a card, choose it here or directly from your hand.
 
+The draw step is automatic. Look for **New** on the tricks you receive
+and in the hand list. A new card stays marked through other players’
+turns until you act. Passing the device clears these private markers.
+
 Before you confirm a collection, check the portraits and the score change
 for each figure. The total includes changes to pairs, Security sets and
 other cards already in the pile. If a hidden draw could change the result,

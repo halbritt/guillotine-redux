@@ -210,6 +210,8 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await page.locator('#revealSeat').waitFor();
     assert.equal(await page.locator('#trickIndex, #hand .card, #seatNav button').count(), 0);
+    assert.equal(await page.locator('.fresh-tag').count(), 0);
+    assert.equal(await page.locator('#handCue').textContent(), '');
     assert.equal(await page.locator('#modalBody').textContent(), '');
     await page.keyboard.press('a');
     assert.equal(await page.getByRole('dialog').count(), 0);
