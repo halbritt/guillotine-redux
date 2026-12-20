@@ -1,22 +1,23 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220n';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220n';
-import { botStep } from '/shared/ai.js?v=20261220n';
-import { actingSeat, advanceBots } from './pace.js?v=20261220n';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220n';
+import { createTutorial } from '/shared/tutorial.js?v=20261220o';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220o';
+import { botStep } from '/shared/ai.js?v=20261220o';
+import { actingSeat, advanceBots } from './pace.js?v=20261220o';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220o';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220n';
-import { createTooltips } from './tooltips.js?v=20261220n';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220n';
-import { reviewMarkup } from './confirmation.js?v=20261220n';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220n';
-import { openGuide } from './guide.js?v=20261220n';
-import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220n';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220n';
-import { createSeatBar, playerName } from './players.js?v=20261220n';
-import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220n';
-import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220n';
-import { setupGallery } from './gallery.js?v=20261220n';
+import { createSounds, turnSounds } from './sounds.js?v=20261220o';
+import { createTooltips } from './tooltips.js?v=20261220o';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220o';
+import { reviewMarkup } from './confirmation.js?v=20261220o';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220o';
+import { openGuide } from './guide.js?v=20261220o';
+import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220o';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220o';
+import { createSeatBar, playerName } from './players.js?v=20261220o';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220o';
+import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220o';
+import { createReader } from './reader.js?v=20261220o';
+import { setupGallery } from './gallery.js?v=20261220o';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -328,6 +329,9 @@ function onView(v, baseline = false) {
     dayShown = day.day;
     openModal(daySummary(v, day), `Day ${day.day} results`, 'day');
     $('#continueDay').onclick = closeModal;
+  } else if ($('#inspectNav')) {
+    if (v.pendingChoice?.yours && !previous?.pendingChoice?.yours) closeModal();
+    else reader.refresh();
   } else if ($('#scoreContents')) {
     renderScore(Number($('#scoreContents').dataset.player));
   } else if ($('#trickIndex')) {
@@ -1370,6 +1374,7 @@ function openModal(html, label = 'Tribunal details', panel = 'standard') {
   clearToast();
   $('#modalTitle').textContent = label;
   $('.modal-card').dataset.panel = panel;
+  $('#inspectFirst').hidden = !['line', 'hand'].includes(panel);
   document.querySelector('main').inert = true;
   document.querySelector('header').inert = true;
   $('#modalBody').innerHTML = html;
@@ -1386,6 +1391,7 @@ function closeModal() {
   driver?.scheduleBots?.();
   $('#modalBody').replaceChildren();
   $('#modalTitle').textContent = '';
+  $('#inspectFirst').hidden = true;
   document.querySelector('main').inert = false;
   document.querySelector('header').inert = false;
   if (resume) focusElement(resume);
@@ -1396,7 +1402,29 @@ function closeModal() {
 $('#modalClose').addEventListener('click', closeModal);
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 
+function cardsInRow(zone, filter) {
+  if (zone === 'line') return [...previewOrder()].reverse();
+  if (filter === 'playable') return handFor(view, tutorial).cards.filter(item => !item.block).map(item => item.card);
+  return view.players[view.you]?.hand ?? [];
+}
+
+const reader = createReader({
+  openModal, closeModal, cardEl, cardTip, locate: locateCard, row: cardsInRow,
+  list: (zone, filter) => zone === 'line' ? openLineIndex() : openHandList(filter),
+});
+
+$('#inspectFirst').onclick = () => {
+  const zone = $('.modal-card').dataset.panel;
+  if (zone === 'line') return reader.open(previewOrder()[0], zone);
+  const filter = $('#trickFilters [aria-pressed=true]').dataset.show;
+  const hand = cardsInRow(zone, filter);
+  const card = hand.find(c => c.uid === sel?.uid) || hand[0];
+  if (card) reader.open(card, zone, filter);
+};
+
 function inspect(c, source) {
+  const row = source?.parentElement;
+  if (row?.matches('#line, #hand')) return reader.open(c, row.id);
   const wrap = document.createElement('div');
   wrap.className = 'inspect-card';
   const card = cardEl(c);
@@ -1654,12 +1682,14 @@ function browseList(e) {
 }
 
 function refreshHandList() {
+  $('#inspectFirst').hidden = !view.players[view.you]?.hand?.length;
   renderHandList(handFor(view, tutorial, freshTricks), sel?.uid, focusElement);
 }
 
-function openHandList() {
+function openHandList(filter) {
   if (!view?.players[view.you]?.hand?.length || confirmation) return;
   openModal(handPanel, 'Your hand', 'hand');
+  if (filter === 'playable') $('#trickFilters [data-show="playable"]').setAttribute('aria-pressed', 'true');
   refreshHandList();
   const list = $('#trickIndex');
   const start = list.querySelector('[aria-current]') || list.querySelector('.fresh-tag')?.closest('li');
@@ -1688,6 +1718,13 @@ tips.bind($('#handIndex'), {
   title: 'See your whole hand', text: 'Check what you can play and why a trick is blocked.', detail: 'A · Action cards',
 });
 
+function locateCard(card) {
+  closeModal();
+  card.classList.add('located');
+  card.addEventListener('blur', () => card.classList.remove('located'), { once: true });
+  focusElement(card);
+}
+
 function openLineIndex() {
   if (!view?.line.length || confirmation) return;
   openModal(`<p id="indexNote"></p><ol id="figureIndex" aria-label="Front to back"></ol>`, 'Line · front first', 'line');
@@ -1697,11 +1734,7 @@ function openLineIndex() {
     const button = e.target.closest('[data-jump]');
     if (!button) return;
     const card = [...$('#line').children].find(el => el.dataset.card === button.dataset.jump);
-    if (!card) return;
-    closeModal();
-    card.classList.add('located');
-    card.addEventListener('blur', () => card.classList.remove('located'), { once: true });
-    focusElement(card);
+    if (card) locateCard(card);
   };
 }
 $('#lineIndex').onclick = openLineIndex;
@@ -2025,7 +2058,7 @@ document.addEventListener('keydown', (e) => {
     }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey) {
       const direction = e.key === 'ArrowLeft' ? '.prev' : '.next';
-      const browse = $(':is(.gallery-nav, .score-pages) ' + direction);
+      const browse = $(':is(.gallery-nav, .score-pages, #inspectNav) ' + direction);
       if (browse) { e.preventDefault(); browse.click(); }
     }
     if (e.key === 'Tab') {

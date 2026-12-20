@@ -244,6 +244,23 @@ try {
     assert.deepEqual(await guest.locator('#trickIndex button').evaluateAll(els => els.map(el => el.dataset.pick)), targets);
     assert.match(await guest.locator('#modalBody').innerText(), /Locked Replies/);
     await press(guest.locator('#modalClose'));
+    // The host is comparing figures while the guest collects the front.
+    // Retain a figure that moved and dismiss one that left the line.
+    const watchedFigure = touch ? 'n:governor' : 'n:heretic';
+    await host.locator(`#line [data-card="${watchedFigure}"]`).press('i');
+    await host.locator('#inspectNav').waitFor();
+    await press(guest.locator('#controls .primary'));
+    await confirm(guest);
+    await host.locator('#line .front[data-card="n:heretic"]').waitFor();
+    if (touch) {
+      assert.equal(await host.locator('#modalBody').textContent(), '');
+      assert.equal(await host.getByRole('dialog').count(), 0);
+    } else {
+      assert.equal(await host.locator('.reader .card').getAttribute('data-card'), watchedFigure);
+      assert.match(await host.innerText('#inspectPosition'), /Front of line/);
+      await press(host.locator('#locateCard'));
+      assert.equal(await host.locator('#line .front:focus').count(), 1);
+    }
     await guest.close();
 
     // Simulate an expired room on the local origin without advancing

@@ -1268,7 +1268,7 @@ kbd {
   .practice-pile img { width: 2.18rem; height: auto; }
 }
 #screen-game .lesson-next { outline: 3px solid #ffe082; outline-offset: 1px; }
-#screen-game .card.lesson-next { scroll-margin-block: clamp(0px, 50dvh - 10rem, 1rem); }
+#screen-game .card:is(.lesson-next, .located) { scroll-margin-block: clamp(0px, 50dvh - 10rem, 1rem); }
 #coach:not([hidden]) ~ .controls .primary:not(.lesson-next) {
   background: #203b34; border-color: #f7ebcd80; color: var(--cream); box-shadow: none;
 }
@@ -1675,3 +1675,100 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { transition: none !important; scroll-behavior: auto !important; }
+/* Compare the illustrated card with its neighbors in table order. */
+/* Keep the arrows at the same height across cards of different lengths. */
+.modal:has([data-panel="reader"]) {
+  --reader-height: 42rem; align-items: flex-start; padding-block: max(4dvh, (100dvh - var(--reader-height)) / 2);
+}
+.modal:has(#inspectNav[data-zone="hand"]) { --reader-height: 23rem; }
+.modal-card[data-panel="reader"] { max-height: min(92dvh, var(--reader-height)); width: min(100%, 43rem); --edge: clamp(.9rem, 2.1vw, 1.5rem); }
+[data-panel="reader"] .modal-top h2 { line-height: 1.24; padding-block: .08em; }
+[data-panel="reader"] .modal-top { padding-block: .65rem; margin-bottom: 1rem; }
+.reader {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-areas: "face browse" "face strip" "face info";
+  grid-template-rows: auto auto 1fr; gap: 0 1.4rem; align-items: start;
+}
+#inspectNav[data-zone="line"] { margin-top: 4rem; }
+.reader .inspect-card { grid-area: face; margin: 0; width: 100%; align-self: center; }
+.reader .inspect-card .card { width: 100%; padding: .9rem; }
+.reader .inspect-card .valuation { margin-top: .55rem; font-size: 1rem; }
+.reader .action-card .fx { padding-inline: 0; }
+#inspectNav {
+  grid-area: browse; align-self: end; display: flex; align-items: center; justify-content: space-between;
+  gap: .35rem;
+}
+#inspectNav .nav-btn {
+  gap: .16rem; padding: .26rem; min-width: 3.9rem; border: var(--line);
+  background-color: #fffaf0; color: var(--green);
+}
+#inspectNav .nav-btn:hover { background-color: #faeac4; }
+#inspectNav .nav-btn img { border-radius: 50%; border: 1px solid var(--ink); }
+#inspectNav .icon { width: 1.18rem; height: 1.18rem; }
+#inspectPosition {
+  flex: 1; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; font-size: .91rem;
+}
+#inspectPosition strong { display: block; font: 750 1.07rem/1.15 var(--serif); color: var(--ink); }
+.reader-info { grid-area: info; padding-top: 1rem; margin-top: 1rem; border-top: var(--line); }
+.reader-key {
+  min-width: 1.65rem; padding: .09rem; border: 1px solid; border-radius: 5px; margin-inline: .18rem; font-weight: 800;
+}
+#inspectStrip { grid-area: strip; display: flex; justify-content: center; gap: .36rem; margin-top: 1.25rem; }
+#inspectStrip button {
+  position: relative; width: 3.05rem; min-width: 44px; min-height: 52px; padding: 2px;
+  border: 2px solid transparent; border-radius: 10px;
+}
+#inspectStrip img { display: block; width: 100%; height: auto; border-radius: 6px; }
+#inspectStrip button[aria-pressed=true] { border-color: var(--red-edge); }
+#inspectStrip button:hover { background-color: var(--rim); }
+#inspectStrip span {
+  position: absolute; bottom: -.48rem; left: 50%; transform: translateX(-50%);
+  line-height: 1.1rem; min-width: 1.23rem; background: var(--green); color: var(--sheet);
+  border: 1px solid var(--sheet); border-radius: 1rem; font-size: .78rem; font-weight: 800;
+}
+#inspectStrip [aria-pressed=true] span { background: var(--red-edge); }
+@media (min-width: 661px) and (min-height: 551px) {
+  .reader:has(#inspectStrip:not([hidden])) #inspectNav .nav-btn { min-width: 44px; border-radius: 50%; }
+  .reader:has(#inspectStrip:not([hidden])) #inspectNav .nav-btn img { display: none; }
+}
+#inspectLabel { color: var(--red-edge); font-size: .77rem; text-transform: uppercase; letter-spacing: .1em; }
+#modalBody #inspectTip { margin: .3rem 0 1.2rem; font-size: 1.04rem; white-space: pre-line; overflow-wrap: anywhere; }
+#inspectFirst { margin-left: auto; border: var(--line); }
+#inspectFirst .icon { width: 1rem; }
+.reader-actions { display: flex; align-items: center; gap: .45rem; }
+#inspectList { min-width: 44px; border: var(--line); }
+#locateCard { flex: 1; padding-inline: .35rem; background-color: var(--green); color: var(--sheet); border-color: var(--ink); }
+@media (max-width: 385px), (min-width: 560px) and (max-height: 550px) {
+  #inspectList .icon, #inspectFirst .icon { display: none; }
+  [data-panel="line"] .modal-top h2 { font-size: 1.13rem; }
+  #inspectFirst, #inspectList, #locateCard { font-size: .86rem; padding-inline: .36rem; }
+}
+#locateCard:hover { background-color: #2a6655; }
+
+@media (max-width: 660px), (max-height: 550px) {
+  .modal:has([data-panel="reader"]) { --reader-height: 47rem; }
+  .modal:has(#inspectNav[data-zone="hand"]) { --reader-height: 30rem; }
+  #inspectNav[data-zone="line"] { margin-top: 0; }
+  .modal-card[data-panel="reader"] { width: min(100%, 24rem); --edge: .95rem; }
+  [data-panel="reader"] .modal-top { min-height: 4.4rem; margin-bottom: .45rem; padding-block: .35rem; }
+  #inspectStrip { display: none; }
+  .reader-info { margin: 0; padding: 0; border: none; }
+  .reader { grid-template-rows: auto; grid-template-columns: minmax(0, 1fr); grid-template-areas: "browse" "face" "info"; gap: .75rem; }
+  #inspectNav { padding-bottom: 0; border: none; }
+  .reader .inspect-card .card { width: min(100%, clamp(13rem, 35dvh, 18rem)); padding: .68rem; --coin: 2rem; }
+  .reader .inspect-card .cname { font-size: 1.23rem; margin-block: .4rem .23rem; }
+  .reader .inspect-card .ctitle { font-size: 1rem; padding-bottom: .28rem; }
+  .reader .inspect-card .fx { padding-block: .25rem; }
+  #modalBody #inspectTip { font-size: 1rem; margin-block: .1rem .7rem; }
+}
+@media (min-width: 560px) and (max-height: 550px) {
+  .modal:has([data-panel="reader"]) { --reader-height: 26rem; padding-inline: .9rem; }
+  .modal-card[data-panel="reader"] { width: min(100%, 41rem); }
+  [data-panel="reader"] .modal-top { min-height: 0; padding-block: .18rem; }
+  .reader .inspect-card .card { padding: .52rem; }
+  .reader .inspect-card .cname { font-size: 1.09rem; margin-block: .16rem; }
+  .reader .inspect-card .crest { margin-bottom: .18rem; }
+  .reader { grid-template-areas: "browse browse" "face info"; grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); }
+  .reader .inspect-card .card { width: 100%; }
+  #inspectNav { width: min(100%, 21rem); justify-self: center; }
+}

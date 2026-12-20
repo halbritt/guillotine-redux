@@ -70,7 +70,7 @@ try {
     await page.locator('#showcase .portrait').first().waitFor();
     const version = new URL(await page.locator('script[type=module]').getAttribute('src'), url).search;
     assert.match(version, /^\?v=[a-z0-9-]+$/);
-    const expected = ['/app.js', '/style.css', '/gallery.js', '/lesson.js', '/lobby.js', '/pace.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/confirmation.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
+    const expected = ['/app.js', '/style.css', '/gallery.js', '/lesson.js', '/lobby.js', '/pace.js', '/reader.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/confirmation.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
       '/shared/cards.js', '/shared/tutorial.js'].map(path => path + version);
     expected.push('/shared/portraits.js');
     assert.deepEqual(modules.sort(), expected.sort(), 'all transitive imports must bypass legacy browser caches');
@@ -95,6 +95,74 @@ try {
     await click(page.locator('#soloBtn'));
     await assertFront(page, { top: true });
     await checkCards(page);
+    const table = () => page.locator('#players, #line, #hand, #log').allTextContents();
+    const before = await table();
+    const row = await page.locator('#line .card').evaluateAll(cards => cards.map(c => c.dataset.card));
+    const front = page.locator('#line .front');
+    if (width === 1280) await front.click({ button: 'right' });
+    else await front.press('i');
+    const reading = () => page.locator('.reader .card').getAttribute('data-card');
+    assert.equal(await reading(), row.at(-1));
+    assert.match(await page.innerText('#inspectPosition'), /Front of line/);
+    const previous = page.locator('#inspectNav .prev');
+    const top = (await previous.boundingBox()).y;
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await reading(), row.at(-2));
+    assert.match(await page.innerText('#readStatus'), /2 of/);
+    for (let i = 3; i <= row.length; i++) {
+      await click(previous);
+      assert.equal(await reading(), row.at(-i));
+      assert.ok(Math.abs((await previous.boundingBox()).y - top) < 2, 'browse buttons stay put');
+    }
+    await click(previous);
+    assert.equal(await reading(), row.at(-1));
+    if (width === 1280) {
+      await click(page.locator('#inspectStrip button').first());
+      assert.equal(await reading(), row.at(-5));
+      assert.equal(await page.locator('#inspectStrip [aria-pressed=true]:focus').count(), 1);
+    } else {
+      assert.ok(await page.isHidden('#inspectStrip'));
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await reading(), row[0]);
+    }
+    const located = await reading();
+    await click(page.locator('#locateCard'));
+    assert.equal(await page.locator('#line .card:focus').getAttribute('data-card'), located);
+    assert.equal(await page.locator('#confirmMove, #line .selected').count(), 0);
+    assert.deepEqual(await table(), before);
+    const first = page.locator('#hand .card').first();
+    await first.press('i');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await reading(), await page.locator('#hand .card').nth(1).getAttribute('data-card'));
+    await page.keyboard.press('Escape');
+    assert.ok(await first.evaluate(el => document.activeElement === el));
+    for (const [button, list] of [['#lineIndex', '#figureIndex'], ['#handIndex', '#trickIndex']]) {
+      await click(page.locator(button));
+      await click(page.locator('#inspectFirst'));
+      await click(page.locator('#inspectNav .prev'));
+      await click(page.locator('#inspectList'));
+      assert.ok(await page.isVisible(list));
+      await page.keyboard.press('Escape');
+    }
+    await click(page.locator('#handIndex'));
+    await click(page.locator('#trickFilters [data-show="playable"]'));
+    const allowed = await page.locator('#trickIndex button').evaluateAll(els => els.map(el => el.dataset.pick));
+    assert.ok(allowed.length > 1 && allowed.length < 5);
+    const handOrder = await page.locator('#hand .card').evaluateAll(els => els.map(el => el.dataset.card));
+    await click(page.locator('#inspectFirst'));
+    assert.match(await page.innerText('#inspectPosition'), /Playable/);
+    assert.equal(await reading(), allowed[0]);
+    assert.equal(await page.innerText('#inspectPosition strong'), 'Card ' + (handOrder.indexOf(allowed[0]) + 1));
+    assert.equal(await page.innerText('#inspectNav .next .reader-key'), String(handOrder.indexOf(allowed[1]) + 1));
+    for (const uid of allowed.slice(1).concat(allowed[0])) {
+      await click(page.locator('#inspectNav .next'));
+      assert.equal(await reading(), uid);
+      assert.equal(await page.innerText('#inspectPosition strong'), 'Card ' + (handOrder.indexOf(uid) + 1));
+    }
+    await click(page.locator('#inspectList'));
+    assert.equal(await page.locator('#trickFilters [data-show="playable"]').getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await table(), before);
     await click(page.locator('#controls button', { hasText: 'Depose' }));
     assert.match(await page.locator('#consequence').textContent(), /grey, -1/);
     await page.keyboard.press('Escape');
@@ -221,6 +289,8 @@ try {
     await page.locator('#hand .card').first().press('i');
     await page.getByRole('dialog').waitFor();
     assert.ok(await page.locator('#modalTitle').textContent());
+    await click(page.locator('#inspectNav .next'));
+    assert.ok(await page.innerText('#readStatus'));
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await page.locator('#revealSeat').waitFor();
     assert.equal(await page.locator('#hand .card').count(), 0);

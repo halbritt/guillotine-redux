@@ -1,10 +1,10 @@
 // Reference material uses only the printed deck. Looking up a card must
 // work before the first deal and must never reveal another player's hand.
-import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220n';
-import { scorePublicPile } from '../shared/engine.js?v=20261220n';
+import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220o';
+import { scorePublicPile } from '../shared/engine.js?v=20261220o';
 import { portraits } from '../shared/portraits.js';
-import { cast } from './gallery.js?v=20261220n';
-import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220n';
+import { cast } from './gallery.js?v=20261220o';
+import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220o';
 
 const security = NOBLES.filter(c => c.pts === 'guards');
 const normalize = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
@@ -98,7 +98,7 @@ const controls = `<p>Scroll sideways through the line and your hand. Tap the day
       ['A', 'Open your hand and see which tricks you can play.'],
       ['S', 'Skip the Action step.'],
       ['Q', 'See the line, front first. Pick a name to jump to it.'],
-      ['I', 'Inspect the focused card.'],
+      ['I', 'Inspect a card. Use the arrows to compare nearby cards. Find on table brings one into view without playing it.'],
       ['Tab', 'Move between groups, scores and buttons.'],
       ['← →', 'Browse cards, legal targets or player scores.'],
       ['Enter', 'Activate a control, confirm a move or reveal a hand.'],

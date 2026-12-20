@@ -122,6 +122,13 @@ consequences. Only a tap commits the move on a touchscreen. Right-click
 or press **I** on a focused card to inspect it. Inspection still works
 with tooltips off.
 
+Choose **Inspect** from the line or hand list to compare cards at full
+size. The arrows follow the table order, with the front on the right.
+On wide screens, choose a nearby portrait to jump to that figure.
+**List** goes back to the overview. **Find on table** highlights the
+card without playing it. Inspecting **Playable** keeps the filter and
+the original hand numbers.
+
 Use the speaker button or **M** to mute and unmute. Settings lets you
 adjust the volume, preview a sound and switch tooltips on or off. Your
 browser remembers these preferences when local storage is available.

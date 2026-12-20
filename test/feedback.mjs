@@ -191,7 +191,11 @@ async function touch() {
   assert.match(await p.locator('#modalBody').innerText(), /0 → -1/);
   assert.equal(await p.locator('#confirmMove').count(), 0);
   await shot(p, 'feedback-touch-card');
-  await tap('#modalClose');
+  await tap('#inspectNav .prev');
+  await p.getByRole('dialog', { name: 'Mark Zuckerberg' }).waitFor();
+  await tap('#locateCard');
+  assert.equal(await p.locator('#line .located:focus').getAttribute('data-card'), 'n:regent');
+  assert.equal(await p.locator('#confirmMove').count(), 0);
   await longPress(p, '#controls .primary');
   await p.getByRole('tooltip').waitFor();
   assert.match(await p.locator('#tableTip').innerText(), /Posted Through It.*0 → -1/s);
@@ -214,6 +218,8 @@ async function touch() {
   await p.keyboard.press('Escape');
   await tap('#hand .lesson-next');
   await longPress(p, '#line .lesson-next');
+  await tap('#inspectNav .next');
+  await tap('#inspectNav .prev');
   assert.match(await p.locator('#modalBody').innerText(), /Position 3 → 1/);
   await tap('#modalClose');
   await tap('#line .lesson-next');
