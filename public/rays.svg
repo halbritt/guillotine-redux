@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-300 -300 600 600" preserveAspectRatio="none">
+  <defs>
+    <g id="rays" fill="#cc8726">
+      <path d="M0 0 0-276 4-160ZM0 0l14-248 1 68ZM0 0l29-291-3 71Z M0 0l33-193-4 38Zm0 0 56-268-14 85Z"/>
+      <path d="M-.6-179H.6v-108H-.6zm18-7 8-79-6 74Zm21 3 17-77-12 65Z"/>
+    </g>
+    <g id="quad">
+      <use href="#rays"/><use href="#rays" transform="rotate(15)"/>
+      <use href="#rays" transform="rotate(30)"/><use href="#rays" transform="rotate(45)"/>
+      <use href="#rays" transform="rotate(60)"/><use href="#rays" transform="rotate(75)"/>
+    </g>
+  </defs>
+  <use href="#quad"/><use href="#quad" transform="rotate(90)"/>
+  <use href="#quad" transform="rotate(180)"/><use href="#quad" transform="rotate(270)"/>
+</svg>

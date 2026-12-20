@@ -30,11 +30,13 @@ try {
     async function deal(nextSeed) {
       seed = nextSeed;
       await host.locator('#nameInput').fill('Host');
+      await press(host.locator('#onlineMode'));
       await press(host.locator('#createBtn'));
       await host.locator('#roomCode').waitFor();
       const code = await host.locator('#roomCode').textContent();
       assert.match(code, /^[A-Z0-9]{4}$/);
       await guest.locator('#nameInput').fill('Guest');
+      await press(guest.locator('#onlineMode'));
       await guest.locator('#joinCode').fill(code);
       await press(guest.locator('#joinBtn'));
       await host.locator('#memberList', { hasText: 'Guest' }).waitFor();
@@ -119,6 +121,7 @@ try {
     assert.equal(new URL(guest.url()).searchParams.has('room'), false);
     assert.equal(await guest.evaluate(() => 'gr-room' in sessionStorage), false);
     await press(host.locator('#homeBtn'));
+    await press(host.locator('#leaveConfirm'));
 
     // This deal opens with a day-ending figure. Both clients see the
     // real transition. A later rejoin must not replay it for the new turn.
@@ -158,6 +161,7 @@ try {
     await guest.locator('#toast', { hasText: /seat to a bot/i }).waitFor();
     await guest.locator('#screen-home').waitFor();
     await press(host.locator('#homeBtn'));
+    await press(host.locator('#leaveConfirm'));
 
     await deal(10);
     await press(host.locator('#hand [data-card="a:locked#0"]'));

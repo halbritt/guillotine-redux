@@ -22,9 +22,10 @@ async function play(mixed) {
   await page.goto(url);
   await page.locator('#nameInput').fill('Lin');
   if (mixed) {
+    await click('#passMode');
     await page.locator('#localNames').fill('Jules');
     await page.locator('#localBots').selectOption('1');
-    await click('#localSetup button');
+    await click('#localSetup [type=submit]');
   } else {
     await page.locator('#botCount').selectOption('1');
     await click('#soloBtn');
@@ -51,8 +52,10 @@ async function play(mixed) {
     if (choice === 'Final scores') break;
     if (/Day [12] results/.test(choice)) {
       counts.days++;
-      assert.match(await page.locator('#modalBody').innerText(), /total.*today/);
-      await click('#modalClose');
+      const totals = await page.locator('.standings li').allInnerTexts();
+      assert.equal(totals.length, mixed ? 3 : 2);
+      for (const total of totals) assert.match(total, /-?\d+ total\s+[+-]?\d+ today/);
+      await click('#continueDay');
     } else if (choice === 'reveal') {
       assert.equal(await page.locator('#hand .card, #line .card, #players .card, #choice button, #log li, #modalBody *').count(), 0);
       assert.equal(await page.locator('#srLive').textContent(), '');

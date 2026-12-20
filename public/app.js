@@ -1,13 +1,15 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261219b';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261219b';
-import { botStep } from '/shared/ai.js?v=20261219b';
-import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261219b';
+import { createTutorial } from '/shared/tutorial.js?v=20261219c';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261219c';
+import { botStep } from '/shared/ai.js?v=20261219c';
+import { ACTIONS, CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261219c';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261219b';
-import { createTooltips } from './tooltips.js?v=20261219b';
+import { createSounds, turnSounds } from './sounds.js?v=20261219c';
+import { createTooltips } from './tooltips.js?v=20261219c';
+import { setupGallery } from './gallery.js?v=20261219c';
 
 const $ = (s) => document.querySelector(s);
+const icon = name => `<svg class="icon" aria-hidden="true"><use href="/icons.svg#${name}"/></svg>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function preference(key) {
@@ -58,10 +60,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) sound
 const screens = { home: $('#screen-home'), lobby: $('#screen-lobby'), game: $('#screen-game') };
 function show(name) {
   if (screens[name].hidden) window.scrollTo(0, 0);
+  document.body.dataset.screen = name;
   $('#logBtn').hidden = name !== 'game';
   $('#handoff').hidden = true;
   for (const [k, el] of Object.entries(screens)) el.hidden = k !== name;
   $('#homeBtn').hidden = name === 'home';
+  if (name === 'home') selectMode(null);
 }
 let toastTimer = null;
 function fail(msg) {
@@ -283,8 +287,12 @@ function onView(v, baseline = false) {
   const day = v.dayResults?.at(-1);
   if (day && day.day > dayShown && v.phase !== 'gameover') {
     dayShown = day.day;
-    const totals = day.totals.map((total, i) => `<li>${esc(v.players[i].name)}: ${total} total (${day.deltas[i] >= 0 ? '+' : ''}${day.deltas[i]} today)</li>`).join('');
-    openModal(`<h2>Day ${day.day} complete</h2><ul>${totals}</ul><p>${esc(v.players[v.current].name)} is up on Day ${v.day}. You keep your hand, face-up effects and score pile.</p>`, `Day ${day.day} results`);
+    const totals = day.totals.map((total, i) => `<li><strong>${esc(v.players[i].name)}</strong>
+      <span class="num">${total} total <small>${signed(day.deltas[i])} today</small></span></li>`).join('');
+    openModal(`<ul class="standings">${totals}</ul><h3>${esc(v.players[v.current].name)} is up on Day ${v.day}</h3>
+      <p>You keep your hand, face-up effects and score pile.</p>
+      <button type="button" class="btn primary" id="continueDay">Back to the table</button>`, `Day ${day.day} results`);
+    $('#continueDay').onclick = closeModal;
   }
 }
 
@@ -302,6 +310,20 @@ const glyph = path => `<svg viewBox="0 0 24 24" class="glyph" aria-hidden="true"
 const chain = glyph('M10 8l4-4a4 4 0 0 1 6 6l-4 4M8 10l-4 4a4 4 0 0 0 6 6l4-4M8 16l8-8');
 const NEED_NOBLE = ['moveF', 'moveB', 'toFront', 'discardNoble', 'replaceNoble'];
 const NEED_PLAYER = ['afterYou', 'tough', 'callous', 'rush', 'swapHands', 'missingHeads', 'missed', 'peekDiscard'];
+
+function trickType(c) {
+  if (c.persistent) return ['shield', 'Stays in play'];
+  if (c.effect === 'moveF' || c.effect === 'toFront') return ['right', 'Forward'];
+  if (c.effect === 'moveB' || c.effect === 'frontToBack') return ['left', 'Back'];
+  if (c.effect === 'scarlet') return ['sun', 'End day'];
+  if (c.effect === 'collectExtra') return ['plus', 'Depose twice'];
+  if (c.effect === 'clerical' || c.effect === 'swapHands') return ['repeat', 'Trade'];
+  if (NEED_PLAYER.includes(c.effect) || c.effect === 'twist') return ['target', 'Target'];
+  if (c.effect === 'peekAdd' || c.effect === 'addNobles') return ['plus', 'Add to line'];
+  if (c.effect === 'discardNoble' || c.effect === 'replaceNoble') return ['target', 'Target'];
+  if (c.effect.startsWith('shuffle')) return ['shuffle', 'Shuffle'];
+  return c.line ? ['repeat', 'Change line'] : ['cards', 'Hand'];
+}
 
 // Mirror of engine legality so only real targets glow (engine still judges).
 function matchesFigure(card, figure) {
@@ -331,7 +353,7 @@ function playerLegal(i, effect = sel?.effect) {
   return true;
 }
 
-function cardEl(c, { mini = false, targetable = false, selected = false, unplayable = false, onClick = null } = {}) {
+function cardEl(c, { mini = false, targetable = false, selected = false, unplayable = false, onClick = null, onInspect = inspect, showTip = true } = {}) {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = 'card' + (mini ? ' mini' : '') + (targetable ? ' targetable' : '')
@@ -358,31 +380,35 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
     el.dataset.card = c.uid;
     el.innerHTML = `<span class="crest">
         <span class="pts${/^[-−]/.test(points) ? ' neg' : ''}">${esc(points)}</span>
-        ${linked && !mini ? chain : ''}${glyph(path)}
+        <span class="cat">${short}</span>
+        ${linked && !mini && !quote ? chain : ''}${glyph(path)}
       </span>
       <img class="portrait" src="${esc(portrait.src)}" alt="${esc(portrait.alt)}" width="512" height="512">
       <span class="cname">${esc(c.name)}</span>
-      <span class="cat">${short}</span>
       <span class="ctitle">${esc(c.title)}</span>
       ${effect ? `<span class="fx">${esc(effect)}</span>` : ''}
-      ${quote ? `<span class="valuation" data-context="${esc(context)}">${esc(total)}</span>` : ''}`;
+      ${quote ? `<span class="valuation" data-context="${esc(context)}">${linked ? chain : ''}${esc(total)}</span>` : ''}`;
+    if (c.name.split(' ').some(word => word.length > 10)) el.classList.add('wide-word');
     el.setAttribute('aria-label', `${c.name}, ${c.title}, ${cat.label}, ${pointLabel}. ${context} ${effect || ''} ${portrait.alt}`);
   } else {
     el.dataset.card = c.uid;
     el.classList.add('action-card');
-    el.innerHTML = `<span class="cname">${esc(c.name)}</span><span class="fx">${esc(c.text)}</span>
-      <span class="cat">dirty trick${c.persistent ? ' · stays in play' : ''}</span>`;
-    el.setAttribute('aria-label', `Action card ${c.name}: ${c.text}`);
+    const [symbol, label] = trickType(c);
+    el.dataset.symbol = symbol;
+    el.innerHTML = `<span class="cat">${icon(symbol)}${label}</span>
+      <span class="cname">${esc(c.name)}</span><span class="fx">${esc(c.text)}</span>
+      ${unplayable ? `<span class="locked">${icon('lock')}Unavailable</span>` : ''}`;
+    el.setAttribute('aria-label', `Action card ${c.name}: ${c.text}${unplayable ? ' Unavailable.' : ''}`);
   }
-  if (onClick) tips.bind(el, () => cardTip(c, el));
+  if (onClick && showTip) tips.bind(el, () => cardTip(c, el));
   el.addEventListener('contextmenu', e => {
     e.preventDefault();
-    if (!confirmation && $('#modal').hidden) { focusElement(el, false); inspect(c, el); }
+    if (!confirmation && !el.disabled) { focusElement(el, false); onInspect(c, el); }
   });
   el.addEventListener('keydown', e => {
-    if (!e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'i' && $('#modal').hidden) {
+    if (!e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'i') {
       e.preventDefault();
-      inspect(c, el);
+      onInspect(c, el);
     }
   });
   let hold = null;
@@ -390,16 +416,16 @@ function cardEl(c, { mini = false, targetable = false, selected = false, unplaya
   el.addEventListener('pointerdown', e => {
     held = false;
     if (e.pointerType === 'touch' && !confirmation) hold = setTimeout(() => {
-      if (!el.isConnected || !$('#modal').hidden || !$('#handoff').hidden) return;
+      if (!el.isConnected || el.disabled || el.closest('[inert]') || !$('#handoff').hidden) return;
       held = true;
       focusElement(el, false);
-      inspect(c, el);
+      onInspect(c, el);
     }, 550);
   });
   for (const event of ['pointerup', 'pointercancel', 'pointerleave']) {
     el.addEventListener(event, () => { clearTimeout(hold); });
   }
-  if (onClick) el.addEventListener('click', () => { if (!held && $('#modal').hidden && !confirmation) onClick(el); });
+  if (onClick) el.addEventListener('click', () => { if (!held && !confirmation && !el.closest('[inert]')) onClick(el); });
   return el;
 }
 
@@ -473,6 +499,39 @@ function showFront() {
   line.scrollLeft = line.scrollWidth;
 }
 
+// The line runs from back to front. Keep the front in view on resize
+// unless the player has deliberately browsed toward the back.
+const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => {
+  const row = $('#' + controls.dataset.row);
+  const [back, forward] = controls.children;
+  const line = row.id === 'line';
+  function update() {
+    const max = row.scrollWidth - row.clientWidth;
+    controls.hidden = max <= 1;
+    back.disabled = row.scrollLeft <= 1;
+    forward.disabled = row.scrollLeft >= max - 1;
+    if (line) $('#frontBtn').classList.toggle('away', !forward.disabled);
+  }
+  for (const button of controls.children) {
+    button.onclick = () => {
+      const stride = row.children.length > 1
+        ? row.children[1].offsetLeft - row.children[0].offsetLeft : row.clientWidth;
+      const count = Math.max(1, Math.floor(row.clientWidth / stride) - 1);
+      row.scrollBy({ left: Number(button.dataset.direction) * count * stride });
+    };
+  }
+  row.addEventListener('scroll', update);
+  new ResizeObserver(() => {
+    if (line && !$('#frontBtn').classList.contains('away')) showFront();
+    update();
+  }).observe(row);
+  return update;
+});
+$('#frontBtn').onclick = () => {
+  showFront();
+  focusElement($('#line .front'));
+};
+
 let renderedVersion;
 
 function render() {
@@ -498,7 +557,11 @@ function render() {
       || v.pendingChoice?.yours && v.pendingChoice.type === 'clown' && i !== v.you;
     chip.dataset.seat = i;
     chip.className = 'player-chip' + (i === v.current ? ' active' : '') + (p.isYou ? ' you' : '') + (canTarget ? ' targetable' : '');
-    chip.innerHTML = `<span class="p-name">${esc(p.type === 'bot' ? p.name.replace(/[ -]bot$/i, '') : p.name)}${p.type === 'bot' ? ' <span class="bot">Bot</span>' : ''}</span>
+    chip.innerHTML = `<div class="seat-info">
+      <span class="p-name">${esc(p.type === 'bot' ? p.name.replace(/[ -]bot$/i, '') : p.name)}</span>
+      ${p.type === 'bot' ? '<span class="bot">' + icon('bot') + 'Bot</span>' : p.isYou ? '<span class="me">You</span>' : ''}
+      ${i === v.current ? '<span class="visually-hidden">Current player</span>' : ''}
+      </div>
       <button type="button" data-focus="score" class="p-score num scoreBtn" aria-label="${esc(p.name)}, ${p.score} points. View score breakdown.">${p.score}</button>
       <span class="counts">Hand ${p.handCount} · Pile ${p.pile.length}</span>`;
     const score = tips.bind(chip.querySelector('.scoreBtn'), () => ({
@@ -509,7 +572,7 @@ function render() {
     }));
     score.addEventListener('click', (e) => {
       e.stopPropagation();
-      openModal(`<h2>${esc(p.name)} — ${p.score} points</h2><div class="breakdown-body">${p.breakdown.map((b) => `<div>${esc(b.label)}: <span class="num">${b.value}</span></div>`).join('') || 'Nothing deposed yet.'}</div>`);
+      openModal(`<h2>${esc(p.name)} · ${p.score} points</h2>${breakdown(p)}`, 'Score pile');
     });
     if (driver?.isHost && driver.replaceSeat && !p.isYou && p.type !== 'bot' && v.phase !== 'gameover') {
       const rb = document.createElement('button');
@@ -593,7 +656,10 @@ function render() {
   // line (rendered back-to-front so the front sits by the guillotine)
   const lineEl = $('#line');
   lineEl.innerHTML = '';
-  $('#lineMeta').textContent = `Day ${v.day}/3 · ${v.line.length} in line · ${v.nobleDeck} in deck`;
+  $('#lineMeta').innerHTML = `${icon('sun')}<strong>Day ${v.day} / 3</strong> <span>${v.line.length} in line</span><span>${v.nobleDeck} in deck</span>${icon('down')}`;
+  $('#figuresLeft').textContent = `${v.nobleDeck} figure${v.nobleDeck === 1 ? '' : 's'}`;
+  $('#tricksLeft').textContent = `${v.actionDeck} trick${v.actionDeck === 1 ? '' : 's'}`;
+  $('#frontBtn').hidden = !v.line.length;
   if (!v.line.length) lineEl.innerHTML = '<span class="line-empty">The line is empty — the day turns over.</span>';
   const previewLine = previewOrder();
   const orderFirst4 = new Set(previewLine.slice(0, 4).map((c) => c.uid));
@@ -626,13 +692,22 @@ function render() {
   renderControls(v);
   renderHints(v);
 
-  const logEl = $('#log');
-  logEl.innerHTML = v.log.map((m) => `<li>${esc(m)}</li>`).join('');
-  logEl.scrollTop = logEl.scrollHeight;
+  // Prefer the last play or collection to the routine end-of-turn draw.
+  const recent = v.log.findLast(m => !m.endsWith(' draws an Action card.')) || v.log.at(-1);
+  $('#log').innerHTML = recent ? `<li>${esc(recent)}</li>` : '';
   renderCoach(v);
   lineEl.scrollLeft = sameLine ? oldLineScroll : lineEl.scrollWidth;
-  $('#handCue').textContent = $('#hand').scrollWidth > $('#hand').clientWidth ? 'Scroll for more ↔' : '';
-  $('#hand').scrollLeft = oldHandScroll;
+  const hand = $('#hand');
+  hand.scrollLeft = oldHandScroll;
+  if (!sameLine) {
+    revealInRow(bar, bar.querySelector('.active'));
+    const playable = hand.querySelector('.targetable');
+    if (playable) {
+      revealInRow(hand, playable);
+      roving.set('hand', playable.dataset.card);
+    }
+  }
+  for (const update of updateRows) update();
   for (const row of [$('#line'), $('#hand')]) {
     const cards = [...row.querySelectorAll('button')];
     const stop = cards.find(b => b.dataset.card === roving.get(row.id)) || (row.id === 'line' ? cards.at(-1) : cards[0]);
@@ -702,10 +777,23 @@ function handBlock(c, v) {
   return reason ? `${c.name}. ${reason} Choose another trick or Skip Action.` : '';
 }
 
+// Scroll only this row. Scrolling the document on a deal or handoff
+// would push the front figure off the screen.
+function revealInRow(row, card) {
+  if (!card || row.scrollWidth <= row.clientWidth) return;
+  const { left, right } = card.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  if (left < box.left || right > box.right) {
+    row.scrollLeft += left - box.left - 8;
+  }
+}
+
 function renderHand(v) {
   const hand = $('#hand');
   hand.innerHTML = '';
   const mine = v.players[v.you];
+  $('#handCount').textContent = mine?.hand?.length ?? '';
+  $('#handCue').textContent = '';
   if (!mine || !mine.hand) {
     hand.innerHTML = '<span class="hand-empty">Hands are private.</span>';
     return;
@@ -733,10 +821,15 @@ function renderHand(v) {
         focusTarget();
       },
     });
-    button.querySelector('.cname').dataset.position = ++number;
+    if (++number <= 9) button.querySelector('.cat').dataset.position = number;
     hand.append(button);
   }
   if (!mine.hand.length) hand.innerHTML = '<span class="hand-empty">No tricks left — the line decides.</span>';
+  else if (myTurn() && !sel && v.phase === 'action') {
+    const count = hand.querySelectorAll('.targetable').length;
+    const shortcut = count && matchMedia('(hover: hover)').matches ? ' · Press 1–9 to select' : '';
+    $('#handCue').textContent = `${count} playable${shortcut}`;
+  }
 }
 
 function nobleClicked(c, el) {
@@ -962,23 +1055,23 @@ function renderChoice(v) {
   const who = v.players[c.player]?.name;
   if (!c.yours) { box.textContent = who ? `Waiting for ${who} to decide…` : 'Waiting for a private decision…'; return; }
   if (c.type === 'interrupt') {
-    box.textContent = 'Algorithm Update: shuffle the line before the active player resumes, or let play continue.';
+    box.innerHTML = '<p><strong>Algorithm Update</strong> · Shuffle the line before the active player resumes, or let play continue.</p>';
     box.append(
       btn('Play Algorithm Update', '', () => choose({ play: true }, 'Play Algorithm Update and shuffle the entire line?'),
         { title: 'Interrupt', text: 'Shuffle now. You keep your normal Action next turn.' }),
       btn('Pass interrupt', '', () => choose({ play: false }, 'Pass and let the active player resume?'),
         { title: 'Pass privately', text: 'Keep the card and let the active player continue.' }),
     );
-  } else if (c.type === 'clown') box.innerHTML = '<strong>The Laid-Off Mascot</strong> — choose a rival above. Each button shows the change to that rival’s score.';
-  else if (c.type === 'discardAction') box.innerHTML = '<strong>The Evicted Tenant</strong> — the paperwork demands a sacrifice. Click a card in your hand to discard it.';
+  } else if (c.type === 'clown') box.innerHTML = '<p><strong>The Laid-Off Mascot</strong> · Choose a rival above. Each button shows the change to that rival’s score.</p>';
+  else if (c.type === 'discardAction') box.innerHTML = '<p><strong>The Evicted Tenant</strong> · The paperwork demands a sacrifice. Choose a card in your hand to discard it.</p>';
   else if (c.type === 'peekAdd') {
-    box.innerHTML = '<strong>Fashionably Late IPO</strong> — choose one arrival for the back. Values show what you would score now. The others are discarded.';
+    box.innerHTML = '<p><strong>Fashionably Late IPO</strong> · Choose one arrival for the back. Values show what you would score now. The others are discarded.</p>';
     const row = document.createElement('div');
     row.className = 'pile-row';
     for (const o of c.options || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ noble: o.uid }, `Add ${o.name} to the back and discard the other arrivals?`) }));
     box.append(row);
   } else if (c.type === 'peekDiscard') {
-    box.innerHTML = `<strong>Their hand, exposed</strong> — click ${c.remaining} card(s) to remove from ${esc(v.players[c.target].name)}.`;
+    box.innerHTML = `<p><strong>Their hand, exposed</strong> · Choose ${c.remaining} card${c.remaining > 1 ? 's' : ''} to remove from ${esc(v.players[c.target].name)}.</p>`;
     const row = document.createElement('div');
     row.className = 'pile-row';
     for (const o of c.cards || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ card: o.uid }, `Remove ${o.name} from ${v.players[c.target].name}’s hand?`) }));
@@ -990,7 +1083,11 @@ function btn(label, cls, fn, tip) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'btn ' + cls;
-  b.textContent = label;
+  const shortcut = label.match(/^(.+) \((S|Esc)\)$/);
+  if (shortcut) {
+    b.setAttribute('aria-label', label);
+    b.innerHTML = `${esc(shortcut[1])}<kbd>${shortcut[2]}</kbd>`;
+  } else b.textContent = label;
   b.addEventListener('click', fn);
   if (tip) tips.bind(b, tip);
   return b;
@@ -1026,6 +1123,7 @@ function offerCollect() {
 function renderControls(v) {
   const box = $('#controls');
   for (const id of ['choice', 'hand', 'players', 'line']) $('#' + id).inert = !!confirmation;
+  for (const el of document.querySelectorAll('.row-tools, #frontBtn')) el.inert = !!confirmation;
   box.innerHTML = '';
   if (confirmation) {
     box.append(Object.assign(document.createElement('p'), { id: 'consequence', textContent: confirmation.description }));
@@ -1127,32 +1225,32 @@ function renderHints(v) {
   let extra = '';
   if (v.phase === 'gameover') main = v.resultText;
   else if (v.pendingChoice) main = v.pendingChoice.yours
-    ? 'Your decision. Review it below before confirming.'
+    ? 'Your decision. Choose an option to review it.'
     : 'Waiting for another player to decide…';
   else if (sel) {
     const c = sel.card;
     if (NEED_NOBLE.includes(sel.effect)) main = sel.noble
-      ? `${c.name} — ${c.dist ? 'choose the distance' : 'review the target'} below.`
-      : `${c.name} — choose a highlighted figure. Scroll the line or use ← →.`;
+      ? `${c.name} · ${c.mode === 'upto' ? 'Choose a distance.' : 'Review your target.'}`
+      : `${c.name} · Choose a highlighted figure.`;
     else if (NEED_PLAYER.includes(sel.effect)) main = `${c.name} — choose a highlighted player above.`;
     else if (sel.order) main = sel.lifted
       ? 'Choose a numbered position, or move with ← → and press Space to drop.'
       : 'Pick up a numbered figure with a tap or Space. Review order when ready.';
     else if (sel.effect === 'twist') main = 'Choose a gold face-up badge to discard it.';
     else if (sel.effect === 'clerical') main = sel.mine ? 'Pick a rival’s figure to receive.' : 'Pick a figure from your own pile to trade.';
-    else if (sel.effect === 'takeDiscard') main = 'Pick a discarded Action card below.';
-    else main = `Choose Play ${c.name} below to review.`;
+    else if (sel.effect === 'takeDiscard') main = 'Pick a discarded Action card.';
+    else main = `${c.name} · Choose Play to review.`;
     extra = (spyMoves() ? 'Preview after Erik Prince slips to the back. ' : '') + c.text;
-  } else if (v.current !== v.you) main = `${current}’s turn. Open the Log for recent moves.`;
+  } else if (v.current !== v.you) main = `${current}’s turn`;
   else if (v.phase === 'action' && v.actionsLeft <= 0) main = 'Embargoed. Skip the Action step and depose.';
   else if (v.phase === 'action' && front?.uid.startsWith('n:judge')) main = 'Unpopular Judge blocks the Action step. Depose the Judge.';
-  else if (v.phase === 'action') main = 'Your turn. Choose a trick or depose the front figure.';
-  else main = v.skipCollect || !front ? 'End your turn and draw.' : `Depose ${front.name} next. Draw is automatic.`;
+  else if (v.phase === 'action') main = 'Your turn · Play a trick or depose.';
+  else main = v.skipCollect || !front ? 'End your turn and draw.' : `Depose ${front.name}. You draw automatically.`;
   if (!sel && !v.pendingChoice && v.phase !== 'gameover') {
     if (v.players.some(p => p.faceups.some(c => c.effect === 'callous'))) extra = 'Locked Replies blocks line changes for everyone.';
     else if (front?.uid === 'n:robespierre') extra = 'Deposing Sam Altman ends this day.';
     else if (front?.color === 'grey') extra = 'Grey figures can cost points. Check the preview.';
-    else if (matchMedia('(hover: none)').matches) extra = 'Long-press a card for details. Tap a score for the breakdown.';
+    else if (matchMedia('(hover: none)').matches) extra = 'Hold a card for details. Tap a score for the breakdown.';
     else extra = tipsEnabled ? 'Hover for a tip. Right-click or press I to inspect.' : 'Right-click or press I on a card to inspect.';
   }
   $('#hint').textContent = main;
@@ -1163,11 +1261,12 @@ function renderHints(v) {
 // ---------------- modal: inspect / help / game over ----------------
 
 let modalReturn;
-function openModal(html, label = 'Tribunal details') {
+function openModal(html, label = 'Tribunal details', panel = 'standard') {
   tips.clear();
   if ($('#modal').hidden) modalReturn = markFocus();
   clearToast();
   $('#modalTitle').textContent = label;
+  $('.modal-card').dataset.panel = panel;
   document.querySelector('main').inert = true;
   document.querySelector('header').inert = true;
   $('#modalBody').innerHTML = html;
@@ -1196,7 +1295,7 @@ function inspect(c, source) {
   card.disabled = true;
   card.tabIndex = -1;
   wrap.append(card);
-  openModal('', c.name);
+  openModal('', c.name, 'inspect');
   $('#modalBody').append(wrap);
   const p = document.createElement('p');
   p.textContent = c.kind === 'noble'
@@ -1211,33 +1310,38 @@ function inspect(c, source) {
   }
 }
 
+function breakdown(player) {
+  const lines = player.breakdown.map(b => `<div>${esc(b.label)}<span class="num">${signed(b.value)}</span></div>`);
+  return `<div class="breakdown-body">${lines.join('') || 'Nothing deposed yet.'}</div>`;
+}
+
 let gameOverShownFor = -1;
 function showGameOver(v, reopen = false) {
   if (!reopen && gameOverShownFor === v.version) return;
   gameOverShownFor = v.version;
   const rows = v.players.map((p, i) => ({ ...p, win: v.winners.includes(i) }))
     .sort((a, b) => b.score - a.score || b.pile.length - a.pile.length);
-  let html = `<h2>${rows.filter((r) => r.win).map((r) => esc(r.name)).join(' & ')} win${v.winners.length > 1 ? '' : 's'} the Revolution</h2>
+  let html = `${icon('crown')}<h2>${rows.filter((r) => r.win).map((r) => esc(r.name)).join(' & ')} win${v.winners.length > 1 ? '' : 's'} the Revolution</h2>
     <p>${esc(v.resultText || '')}</p><table class="score-table"><thead><tr><th>Player</th><th>Deposed</th><th>Points</th></tr></thead><tbody>`;
-  for (const r of rows) html += `<tr><td>${esc(r.name)}${r.win ? ' 👑' : ''}</td><td class="num">${r.pile.length}</td><td class="num">${r.score}</td></tr>`;
+  for (const r of rows) html += `<tr class="${r.win ? 'winner' : ''}"><td>${esc(r.name)}</td><td class="num">${r.pile.length}</td><td class="num">${r.score}</td></tr>`;
   html += '</tbody></table>';
   for (const r of rows) {
-    html += `<details class="breakdown"><summary>${esc(r.name)} — how ${r.score} happened</summary><div class="breakdown-body">${r.breakdown.map((b) => `<div>${esc(b.label)}: <span class="num">${b.value}</span></div>`).join('') || 'Nothing but fresh air.'}</div></details>`;
+    html += `<details class="breakdown"><summary>${esc(r.name)} · ${r.score} points</summary>${breakdown(r)}</details>`;
   }
   html += '<p><button class="btn primary" id="againBtn">Another Tribunal</button></p>';
-  openModal(html, 'Final scores');
+  openModal(html, 'Final scores', 'results');
   $('#againBtn')?.addEventListener('click', () => $('#homeBtn').click());
 }
 
-const HELP = `<h2>How to play</h2>
-<p>Three days at a satirical Tribunal. The highest score wins. Ties go to the most figures collected. If those counts tie too, share the win.</p>
+const HELP = `<p>Collect the most points in three days. If scores tie, the player with the most figures wins. If those counts tie too, share the win.</p>
+<button class="btn primary" id="replayTutorial">${icon('compass')}Replay tutorial</button>
 <h3>On your turn</h3>
-<ol>
-<li><strong>Action.</strong> Choose a trick, then its highlighted targets. Review the result and Confirm, or Cancel to change it. You normally get one trick. Skip to keep it.</li>
-<li><strong>Depose.</strong> Take the rightmost figure. Select the front or the Depose button, then Confirm. Your preview includes visible chains and score changes. Hidden draws can change the result.</li>
-<li><strong>Draw.</strong> Take one Action automatically, with no hand limit. The line running out ends a day. Hands, piles and face-up effects carry over.</li>
+<ol class="how">
+<li><strong>Play a trick.</strong> Choose a card from your hand and any highlighted targets. You normally get one trick. Skip to save it for later.</li>
+<li><strong>Depose.</strong> Take the rightmost figure. Select it or choose Depose. Review the points and effects before you confirm. Hidden draws can change the result.</li>
+<li><strong>Draw.</strong> You get one Action card automatically. There’s no hand limit. When the line runs out, the day ends. Keep your hand, pile and face-up cards for tomorrow.</li>
 </ol>
-<h3>Controls</h3>
+<details class="breakdown"><summary>Controls and shortcuts</summary>
 <p>Tap or click to choose. Scroll the line, players and hand sideways. Pause over a card or focus it with the keyboard for a tip. On touch, hold a card for details or hold a button for its hint. Select a score to see its breakdown.</p>
 <ul>
 <li><strong>1–9</strong> select a trick from left to right. <strong>S</strong> skips the Action step.</li>
@@ -1247,6 +1351,7 @@ const HELP = `<h2>How to play</h2>
 <li><strong>H</strong> or <strong>?</strong> opens Help, <strong>L</strong> opens the Log, <strong>,</strong> opens Settings.</li>
 <li><strong>M</strong> toggles sound effects. Adjust the volume or turn off tooltips in Settings. All moves are also shown on the table or in the Log.</li>
 </ul>
+</details>
 <details class="breakdown"><summary>Scoring and symbols</summary>
 <p>The seal shows this figure’s individual value. The “now” figure is the active player’s full score change before triggers. It includes sets and face-up bonuses. Crown, tower, dome, vault and house mark Tech, Media, Politics, Finance and The People. Grey figures usually cost points.</p>
 <p>A chain links set cards. Private Security is worth the number you hold on each card, so the set scores 1, 4, 9, 16 or 25. Larry Page and Sergey Brin earn two extra points each together. The Whistleblower loses one point per grey card including itself. Numb Public replaces each grey value with +1.</p></details>
@@ -1258,8 +1363,7 @@ const HELP = `<h2>How to play</h2>
 </details>
 <details class="breakdown"><summary>Action glossary</summary>
 ${[...ACTIONS].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<p><strong>${esc(c.name)}</strong> ${esc(c.text)}</p>`).join('')}
-</details>
-<p><button class="btn primary" id="replayTutorial">Replay tutorial</button></p>`;
+</details>`;
 
 function help() {
   openModal(HELP, 'How to play');
@@ -1267,6 +1371,12 @@ function help() {
 }
 $('#helpBtn').addEventListener('click', help);
 
+function clearBoard() {
+  for (const id of ['hand', 'handCue', 'handCount', 'choice', 'controls', 'log', 'players', 'line',
+    'lineMeta', 'figuresLeft', 'tricksLeft', 'hint', 'hintSub', 'srLive', 'coach', 'handoffSummary']) {
+    $('#' + id).replaceChildren();
+  }
+}
 function resetTable() {
   tips.clear();
   sounds.silence();
@@ -1285,9 +1395,7 @@ function resetTable() {
   roving.clear();
   modalReturn = null;
   $('#homeBtn').textContent = 'Leave game';
-  for (const id of ['hand', 'choice', 'controls', 'log', 'players', 'line', 'hint', 'hintSub', 'srLive', 'coach', 'handoffSummary']) {
-    $('#' + id).replaceChildren();
-  }
+  clearBoard();
 }
 
 function startLocal(next, preserveRoom = false) {
@@ -1383,9 +1491,10 @@ function coverFor(name, events, reveal) {
   confirmation = null;
   sel = null;
   view = null;
-  for (const id of ['handCue', 'hand', 'choice', 'controls', 'log', 'players', 'line', 'hint', 'hintSub', 'srLive']) $(`#${id}`).replaceChildren();
+  clearBoard();
   clearToast();
   screens.game.hidden = true;
+  document.body.dataset.screen = 'handoff';
   $('#logBtn').hidden = true;
   $('#handoff').hidden = false;
   $('#handoffTitle').textContent = `Pass the device to ${name}`;
@@ -1420,12 +1529,26 @@ function cancelSelection() {
 }
 function openLog() {
   if (!view) return;
-  openModal(`<h2>Proceedings</h2><ol>${view.log.map(text => `<li>${esc(text)}</li>`).join('')}</ol>`, 'Proceedings log');
+  openModal(`<ol class="proceedings" reversed>${[...view.log].reverse().map(text => `<li>${esc(text)}</li>`).join('')}</ol>`, 'Proceedings log');
 }
 $('#logBtn').onclick = openLog;
+$('#recentBtn').onclick = openLog;
+function openDecks() {
+  if (!view) return;
+  const discards = [...view.actionDiscard].reverse();
+  openModal(`<p>There are <strong>${view.nobleDeck} figures</strong> and <strong>${view.actionDeck} tricks</strong> left to draw.</p>
+    <h3>Discarded tricks · ${discards.length}</h3>
+    <p>When the Action deck runs out, the discards get shuffled back in.</p>
+    ${discards.map(c => `<details class="breakdown"><summary>${esc(c.name)}</summary><p>${esc(c.text)}</p></details>`).join('')}`,
+    'Decks and discards');
+}
+for (const id of ['lineMeta', 'decks']) {
+  const button = $('#' + id);
+  button.onclick = openDecks;
+  tips.bind(button, { title: 'Decks and discards', text: 'Check both decks and read the discarded tricks.' });
+}
 function settings() {
-  openModal(`<h2>Settings</h2>
-    <div class="preferences">
+  openModal(`<div class="preferences">
       <div class="audio-controls">
         <label><input type="checkbox" id="effects"> Sound effects</label>
         <label for="volume">Volume <input type="range" id="volume" min="0" max="100">
@@ -1472,7 +1595,8 @@ tips.bind($('#tutorialBtn'), { title: 'Practice day', text: 'Try a guided turn w
 tips.bind($('#soloBtn'), { title: 'Solo game', text: 'Play three days against the selected number of bots in this tab.' });
 tips.bind($('#createBtn'), { title: 'Host a table', text: 'Get a four-character room code and a link to share with friends.' });
 tips.bind($('#joinBtn'), { title: 'Join a table', text: 'Enter the four-character code from the host.' });
-tips.bind($('#localSetup button'), { title: 'Pass and play', text: 'The table covers each private hand before you pass the device.' });
+tips.bind($('#localSetup [type="submit"]'), { title: 'Pass and play', text: 'The table covers each private hand before you pass the device.' });
+tips.bind($('#shuffleBtn'), { title: 'New faces', text: 'Show three other portraits from the deck.' });
 tips.bind($('#copyLinkBtn'), { title: 'Copy the invite', text: 'Share this room’s link with another player.' });
 tips.bind($('#startBtn'), { title: 'Start the game', text: 'Deal to the people here and the bots you selected. Joining then closes.' });
 tips.bind($('#revealSeat'), { title: 'Reveal your hand', text: 'Check that the right player has the device before showing private cards.' });
@@ -1480,26 +1604,100 @@ tips.bind($('#revealSeat'), { title: 'Reveal your hand', text: 'Check that the r
 // ---------------- menus & lobby ----------------
 
 function myName() {
-  const n = $('#nameInput').value.trim() || 'Citoyen Anonyme';
+  const n = $('#nameInput').value.trim();
   savePreference('name', n);
-  return n;
+  return n || 'Citoyen Anonyme';
 }
 $('#nameInput').value = preference('name') || '';
+
+function selectMode(mode) {
+  const online = mode === 'online';
+  const profile = $('#profile');
+  if (mode) $('#seat').append(profile);
+  else $('.top-inner').prepend(profile);
+  $('#nameInput').placeholder = mode ? 'Citoyen Anonyme' : 'Your name';
+  $('#playMenu').hidden = !!mode;
+  $('#setup').hidden = !mode;
+  $('#onlineSetup').hidden = !online;
+  const invited = online && /^[a-z0-9]{4}$/i.test($('#joinCode').value);
+  $('#onlineSetup').classList.toggle('invited', invited);
+  $('#onlineSetup').prepend(invited ? $('#joinSetup') : $('.host-room'));
+  $('#localSetup').hidden = mode !== 'local';
+  $('#setupTitle').textContent = online ? 'Play online' : 'Pass & play';
+  window.scrollTo(0, 0);
+  if (mode) focusElement($('#setupTitle'), false);
+}
+$('#onlineMode').onclick = () => selectMode('online');
+$('#passMode').onclick = () => selectMode('local');
+$('#backBtn').onclick = () => {
+  const opener = $('#onlineSetup').hidden ? $('#passMode') : $('#onlineMode');
+  const url = new URL(location.href);
+  url.searchParams.delete('room');
+  history.replaceState(null, '', url);
+  selectMode(null);
+  focusElement(opener);
+};
+
+function limitBots(select, people) {
+  for (const option of select.options) option.disabled = people + Number(option.value) > 5;
+  select.value = Math.min(Number(select.value), 5 - people);
+  return people + Number(select.value);
+}
+function updateSeats() {
+  const seats = $('#otherSeats').querySelectorAll('input');
+  seats.forEach((input, i) => {
+    input.placeholder = 'Player ' + (i + 2);
+    input.setAttribute('aria-label', input.placeholder);
+    if (i > 0) input.nextElementSibling.setAttribute('aria-label', 'Remove player ' + (i + 2));
+  });
+  const count = limitBots($('#localBots'), seats.length + 1);
+  $('#addSeat').disabled = count >= 5;
+  $('#seatCount').textContent = count + ' of 5 seats';
+}
+$('#localBots').onchange = updateSeats;
+$('#addSeat').onclick = () => {
+  const row = document.createElement('div');
+  row.className = 'field-row';
+  const input = $('#localNames').cloneNode();
+  input.removeAttribute('id');
+  input.value = '';
+  const remove = btn('', 'ghost', () => {
+    row.remove();
+    updateSeats();
+    focusElement($('#addSeat'));
+  });
+  remove.innerHTML = icon('close');
+  row.append(input, remove);
+  $('#otherSeats').append(row);
+  updateSeats();
+  focusElement(input);
+};
+updateSeats();
 
 function startSolo() {
   tutorial = false;
   startLocal(makeSoloDriver(myName(), Number($('#botCount').value)));
 }
 
-async function createRoom() {
-  const r = await api('/api/rooms', { name: myName() }).catch((e) => { fail(e.message); return null; });
-  if (!r) return;
-  enterLobby({ code: r.code, token: r.token, playerIdx: r.playerIdx, isHost: true });
-}
-async function joinRoom(code) {
-  const r = await api(`/api/rooms/${code.toUpperCase()}/join`, { name: myName() }).catch((e) => { fail(e.message); return null; });
-  if (!r) return;
-  enterLobby({ code: code.toUpperCase(), token: r.token, playerIdx: r.playerIdx, isHost: false });
+async function requestSeat(code = '') {
+  const action = $(code ? '#joinBtn' : '#createBtn');
+  if (action.disabled) return;
+  const label = action.textContent;
+  const fields = $('#setup').querySelectorAll('#backBtn, #nameInput, #onlineSetup button, #joinCode');
+  fields.forEach(field => { field.disabled = true; });
+  action.textContent = code ? 'Joining…' : 'Creating…';
+  try {
+    const path = code ? `/api/rooms/${code}/join` : '/api/rooms';
+    const r = await api(path, { name: myName() });
+    if (screens.home.hidden) return;
+    enterLobby({ code: code || r.code, token: r.token, playerIdx: r.playerIdx, isHost: !code });
+  } catch (err) {
+    fail(err.message);
+  } finally {
+    fields.forEach(field => { field.disabled = false; });
+    action.textContent = label;
+    if (!screens.home.hidden) focusElement(code ? $('#joinCode') : action);
+  }
 }
 
 function enterLobby(room) {
@@ -1511,12 +1709,21 @@ function enterLobby(room) {
   const url = new URL(location.href);
   url.searchParams.set('room', room.code);
   $('#shareLink').value = url.href;
+  $('#copyLinkBtn').textContent = 'Copy link';
+  $('#roomBots').value = '0';
+  $('#startBtn').disabled = true;
   history.replaceState(null, '', url);
   $('#hostControls').hidden = !room.isHost;
   $('#lobbyWaiting').hidden = room.isHost;
   $('#startBtn').onclick = async () => {
-    await api(`/api/rooms/${room.code}/start`, { token: room.token, bots: Number($('#roomBots').value) })
-      .catch((e) => fail(e.message));
+    $('#startBtn').disabled = true;
+    try {
+      await api(`/api/rooms/${room.code}/start`, { token: room.token, bots: Number($('#roomBots').value) });
+    } catch (err) {
+      if (driver?.room !== room) return;
+      $('#startBtn').disabled = false;
+      fail(err.message);
+    }
   };
   driver = makeOnlineDriver(room);
   show('lobby');
@@ -1525,36 +1732,51 @@ function enterLobby(room) {
 
 function renderLobby(room, snap) {
   show('lobby');
-  $('#memberList').innerHTML = snap.members.map((m) => `<li>${esc(m.name)}${m.isHost ? ' — host' : ''}</li>`).join('');
+  $('#memberList').innerHTML = snap.members.map((m, i) =>
+    `<li>${icon('user')}<span>${esc(m.name)}</span>${m.isHost ? '<small>Host</small>' : ''}${i === snap.you ? '<small>You</small>' : ''}</li>`
+  ).join('');
+  $('#roomCount').textContent = snap.members.length + ' / 5';
+  if (!room.isHost) return;
+  const update = () => {
+    const seats = limitBots($('#roomBots'), snap.members.length);
+    $('#startBtn').disabled = seats < 2;
+    $('#startHint').textContent = seats < 2 ? 'Wait for a friend or add a bot.' : `Ready to deal to ${seats} players.`;
+  };
+  $('#roomBots').onchange = update;
+  update();
 }
 
 $('#tutorialBtn').onclick = startTutorial;
 $('#localSetup').onsubmit = (e) => {
   e.preventDefault();
-  const seats = $('#localNames').value.split(',').map(name => name.trim().slice(0, 24)).filter(Boolean);
+  const seats = Array.from($('#otherSeats').querySelectorAll('input'), input => input.value.trim());
   const bots = Number($('#localBots').value);
-  if (!seats.length || seats.length + bots > 4) { fail('Enter at least one other player, with up to five seats total.'); return; }
+  if (seats.some(name => !name) || seats.length + bots > 4) { fail('Name each player, with up to five seats total.'); return; }
   const name = myName();
   if (new Set([name, ...seats].map(n => n.toLowerCase())).size !== seats.length + 1) { fail('Give each human seat a different name.'); return; }
   tutorial = false;
   startLocal(makeSoloDriver(name, bots, { seats }));
 };
-for (const id of ['king', 'archbishop', 'general']) {
-  const c = NOBLE_BY_ID[id];
-  $('#showcase').append(cardEl({ ...c, uid: 'n:' + id, kind: 'noble', pts: c.pts }, {
-    onClick: () => inspect({ ...c, uid: 'n:' + id, kind: 'noble', pts: c.pts }),
-  }));
-}
+setupGallery({ cardEl, openModal, icon, announce });
 $('#soloBtn').addEventListener('click', startSolo);
-$('#createBtn').addEventListener('click', () => createRoom());
-$('#joinBtn').addEventListener('click', () => {
+$('#createBtn').addEventListener('click', () => requestSeat());
+$('#joinSetup').addEventListener('submit', (event) => {
+  event.preventDefault();
   const code = $('#joinCode').value.trim();
-  if (code.length !== 4) { fail('Room codes are 4 characters — check the link your host sent.'); return; }
-  joinRoom(code);
+  if (!/^[a-z0-9]{4}$/i.test(code)) { fail('Enter the four letters or numbers from your host’s invite.'); return; }
+  requestSeat(code.toUpperCase());
 });
 $('#copyLinkBtn').addEventListener('click', async () => {
-  await navigator.clipboard.writeText($('#shareLink').value).catch(() => {});
-  $('#copyLinkBtn').textContent = 'Copied';
+  const link = $('#shareLink');
+  try {
+    await navigator.clipboard.writeText(link.value);
+    $('#copyLinkBtn').innerHTML = icon('check') + 'Copied';
+    announce('Room link copied.');
+  } catch {
+    $('#copyLinkBtn').textContent = 'Copy link';
+    link.select();
+    fail('Copy the selected link to share your room.');
+  }
 });
 function leaveTable() {
   driver?.pause?.();
@@ -1571,12 +1793,30 @@ function leaveTable() {
   try { sessionStorage.removeItem('gr-room'); } catch { /* private mode */ }
   driver = null;
   resetTable();
+  $('#joinCode').value = '';
   const url = new URL(location.href);
   url.searchParams.delete('room');
   history.replaceState(null, '', url);
   show('home');
+  focusElement($('#soloBtn'), false);
 }
-$('#homeBtn').addEventListener('click', leaveTable);
+$('#homeBtn').addEventListener('click', () => {
+  if (returnRoom || returnLocal || (tutorial && !lessonDone) || view?.phase === 'gameover') {
+    leaveTable();
+    return;
+  }
+  const online = !!driver?.room;
+  openModal(`<p>${online
+    ? 'This tab will forget your seat. The room link can’t restore it.'
+    : 'This game is stored on this page. Leaving ends it for everyone on this device.'}</p>
+    <div class="leave-options">
+      <button class="btn" type="button" id="stayBtn">Stay</button>
+      <button class="btn primary" type="button" id="leaveConfirm">Leave game</button>
+    </div>`, online ? 'Leave the room?' : 'End this game?');
+  $('#stayBtn').onclick = closeModal;
+  $('#leaveConfirm').onclick = leaveTable;
+  $('#stayBtn').focus();
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && tips.clear()) { e.preventDefault(); return; }
@@ -1592,8 +1832,12 @@ document.addEventListener('keydown', (e) => {
   }
   if (!$('#modal').hidden) {
     if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const direction = e.key === 'ArrowLeft' ? '.prev' : '.next';
+      $('.gallery-nav ' + direction)?.click();
+    }
     if (e.key === 'Tab') {
-      const focusable = [...$('#modal').querySelectorAll('button, input, summary, a[href]')].filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+      const focusable = [...$('#modal').querySelectorAll('button, input, select, summary, a[href]')].filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
       const end = e.shiftKey ? focusable[0] : focusable.at(-1);
       if (document.activeElement === end) {
         e.preventDefault();
@@ -1603,6 +1847,10 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   clearToast();
+  if (e.key === 'Escape' && !screens.home.hidden && !$('#setup').hidden) {
+    $('#backBtn').click();
+    return;
+  }
   if (e.altKey || e.ctrlKey || e.metaKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   const key = e.key.toLowerCase();
   if (key === 'h' || key === '?') { e.preventDefault(); help(); return; }
@@ -1648,8 +1896,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 const prefill = new URLSearchParams(location.search).get('room');
-if (prefill) $('#joinCode').value = prefill.toUpperCase();
 show('home');
+if (prefill) {
+  $('#joinCode').value = prefill.toUpperCase();
+  selectMode('online');
+}
 // Refresh recovery: if this tab held a seat in the URL's room, reattach.
 try {
   const saved = JSON.parse(sessionStorage.getItem('gr-room') || 'null');

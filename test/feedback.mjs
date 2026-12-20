@@ -167,9 +167,11 @@ async function desktop() {
   await tip(p, '#hand [data-card="a:subscriptions#0"]', /Jeff Bezos is not in the line/);
   await shot(p, 'feedback-blocked');
   await click('#homeBtn');
+  await click('#leaveConfirm');
   await p.clock.setFixedTime(new Date(159));
+  await click('#passMode');
   await p.locator('#localNames').fill('Bo');
-  await click('#localSetup button');
+  await click('#localSetup [type=submit]');
   await click('#revealSeat');
   await tip(p, '#hand .card', /./);
   await p.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -247,8 +249,9 @@ async function scoring() {
     await p.goto(url);
     await p.fill('#nameInput', 'Ada');
     if (shared) {
+      await click('#passMode');
       await p.fill('#localNames', 'Bo');
-      await click('#localSetup button');
+      await click('#localSetup [type=submit]');
       await reveal();
     } else {
       await p.locator('#botCount').selectOption('1');
@@ -310,10 +313,12 @@ async function online() {
   const host = await table(1280);
   const guest = await table(390);
   await host.fill('#nameInput', 'Ada');
+  await host.click('#onlineMode');
   await host.click('#createBtn');
   await host.locator('#roomCode').waitFor();
   const code = await host.locator('#roomCode').textContent();
   await guest.fill('#nameInput', 'Bo');
+  await guest.tap('#onlineMode');
   await guest.fill('#joinCode', code);
   await guest.tap('#joinBtn');
   await host.getByText('Bo', { exact: true }).waitFor();

@@ -5,137 +5,220 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guillotine Redux — depose the oligarchs</title>
 <meta name="description" content="A darkly comic card game of deposing cartoon billionaire oligarchs and their puppets. No gore.">
-<link rel="stylesheet" href="/style.css?v=20261219b">
+<meta name="theme-color" content="#f8efd9">
+<link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=20261219c">
 <link rel="icon" href="/seal.svg">
 </head>
-<body>
+<body data-screen="home">
+<img class="skyline" src="/paris.webp" width="2172" height="724" alt="">
 <header class="top">
-  <span class="logo">Guillotine <span class="accent">Redux</span></span>
-  <span class="tagline">the oligarchs have formed an orderly line</span>
-  <span class="spacer"></span>
-  <button class="btn ghost" id="helpBtn" type="button">How to play</button>
-  <button class="btn ghost" id="logBtn" type="button" hidden>Log</button>
-  <button class="btn ghost" id="soundBtn" type="button" aria-label="Sound effects" aria-pressed="false" aria-keyshortcuts="M">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-      <path d="M3 9h4l5-4v14l-5-4H3z"/>
-      <path class="sound-on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
-      <path class="sound-off" d="m16 10 5 5m0-5-5 5"/>
-    </svg>
-  </button>
-  <button class="btn ghost" id="settingsBtn" type="button">Settings</button>
-  <button class="btn ghost" id="homeBtn" type="button" hidden>Leave game</button>
+  <div class="top-inner">
+    <label class="profile" id="profile">
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#quill"/></svg>
+      <span>Your name</span>
+      <input id="nameInput" maxlength="24" autocomplete="nickname" aria-label="Your name" placeholder="Your name">
+    </label>
+    <span class="logo">Guillotine <em>Redux</em></span>
+    <div class="rule" aria-hidden="true"></div>
+    <button class="nav-btn" id="helpBtn" type="button" aria-label="How to play">
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#book"/></svg><span>How to play</span>
+    </button>
+    <button class="nav-btn" id="logBtn" type="button" aria-label="Log" hidden>
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#log"/></svg><span>Log</span>
+    </button>
+    <button class="nav-btn" id="soundBtn" type="button" aria-label="Sound effects" aria-pressed="false" aria-keyshortcuts="M">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 9h4l5-4v14l-5-4H3z"/>
+        <path class="sound-on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+        <path class="sound-off" d="m16 10 5 5m0-5-5 5"/>
+      </svg>
+    </button>
+    <button class="nav-btn" id="settingsBtn" type="button" aria-label="Settings">
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#gear"/></svg>
+    </button>
+    <button class="nav-btn" id="homeBtn" type="button" hidden>Leave game</button>
+  </div>
 </header>
 
 <main>
-  <p id="roomStatus" class="hint-bar" role="status" hidden></p>
-  <section class="screen" id="screen-home">
-    <div class="hero">
-      <div class="headline">
-        <h1>Guillotine <span class="accent">Redux</span></h1>
-        <p class="lede">Three days. One very public Tribunal. Play a dirty trick to rearrange the line, then depose whoever’s at the front. Most points wins. Mind the grey cards.</p>
-        <button class="btn primary big" id="tutorialBtn" type="button">Learn in 2 minutes</button>
-        <p class="note">Ages 12+ · 2–5 players · Cartoon satire, no gore.</p>
-      </div>
+  <p id="roomStatus" role="status" hidden></p>
+  <section class="screen" id="screen-home" aria-label="Game menu">
+    <div class="cover">
+      <h1>
+        <img src="/tribunal.svg" width="240" height="88" alt="">
+        <svg class="masthead" viewBox="0 0 530 112" role="img" aria-label="Guillotine">
+          <text x="265" y="92" text-anchor="middle" textLength="522" lengthAdjust="spacingAndGlyphs">GUILLOTINE</text>
+        </svg>
+        <span class="ribbon">Redux</span>
+      </h1>
+      <p class="lede">Play dirty tricks. Depose the rich.</p>
+      <p class="specs">2–5 players <i></i> Three days <i></i> Ages 12+</p>
+    </div>
+
+    <div class="cast">
       <div id="showcase" class="showcase" role="group" aria-label="Inspect a sample card"></div>
-    </div>
-
-    <div class="panel seat">
-      <label for="nameInput">Your name</label>
-      <input id="nameInput" maxlength="24" autocomplete="nickname" placeholder="Citoyen …">
-    </div>
-
-    <div class="mode-cards">
-      <div class="mode-card">
-        <div class="mode-title">Solo vs the bots</div>
-        <p class="mode-desc">Practice against 1–4 rival liquidators.</p>
-        <div class="field">
-          <label for="botCount">Bots</label>
-          <select id="botCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
-        </div>
-        <button class="btn primary big mode-cta" id="soloBtn" type="button">Play solo</button>
+      <div class="cast-actions">
+        <button class="nav-btn" id="galleryBtn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#cards"/></svg>Card gallery
+        </button>
+        <button class="nav-btn" id="shuffleBtn" type="button" aria-label="Show three other portraits">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#shuffle"/></svg>
+        </button>
       </div>
-      <div class="mode-card">
-        <div class="mode-title">Online with friends</div>
-        <p class="mode-desc">Create a room and share the link, or join by code.</p>
-        <button class="btn primary big mode-cta" id="createBtn" type="button">Create room</button>
+    </div>
+
+    <div class="play-menu" id="playMenu">
+      <div class="solo">
+        <button class="btn primary big" id="soloBtn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#play"/></svg>Play solo
+        </button>
+        <label class="bots">
+          <span class="visually-hidden">Bot opponents</span>
+          <select id="botCount">
+            <option value="1">1 bot</option><option value="2" selected>2 bots</option>
+            <option value="3">3 bots</option><option value="4">4 bots</option>
+          </select>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#down"/></svg>
+        </label>
+      </div>
+      <div class="friends">
+        <button class="btn" id="onlineMode" type="button">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#online"/></svg>Play online
+        </button>
+        <button class="btn" id="passMode" type="button">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#group"/></svg>Pass &amp; play
+        </button>
+      </div>
+      <button class="nav-btn" id="tutorialBtn" type="button">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#compass"/></svg>Learn in 2 minutes
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#right"/></svg>
+      </button>
+    </div>
+
+    <div class="setup panel" id="setup" hidden>
+      <button type="button" class="nav-btn" id="backBtn">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#left"/></svg>All modes
+      </button>
+      <h2 id="setupTitle" tabindex="-1"></h2>
+      <div id="seat"></div>
+      <div id="onlineSetup" hidden>
+        <div class="host-room">
+          <button class="btn primary big" id="createBtn" type="button">Create room</button>
+          <p>Invite friends with a link or a four-character code.</p>
+        </div>
+        <form id="joinSetup">
+          <label for="joinCode">Join by room code</label>
+          <div class="field-row">
+            <input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Room code">
+            <button class="btn" id="joinBtn" type="submit">Join</button>
+          </div>
+        </form>
+      </div>
+      <form id="localSetup" hidden>
+        <p>Share one device. Pass it between turns to keep each hand private.</p>
+        <div id="otherSeats">
+          <input id="localNames" required maxlength="24" autocomplete="off" aria-label="Player 2" placeholder="Player 2">
+        </div>
+        <button type="button" class="nav-btn" id="addSeat"><svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Add player</button>
         <div class="field-row">
-          <input id="joinCode" maxlength="4" placeholder="CODE" aria-label="Room code">
-          <button class="btn mode-cta" id="joinBtn" type="button">Join</button>
+          <label for="localBots">Add bots</label>
+          <select id="localBots"><option>0</option><option>1</option><option>2</option><option>3</option></select>
+          <span id="seatCount" role="status"></span>
         </div>
-      </div>
-      <form id="localSetup" class="mode-card">
-        <div class="mode-title">Pass and play</div>
-        <p class="mode-desc">Share this device. Reveal each hand privately.</p>
-        <label for="localNames">Other players, comma-separated</label>
-        <input id="localNames" required maxlength="103" placeholder="Alex, Sam">
-        <label for="localBots">Bots</label>
-        <select id="localBots"><option>0</option><option>1</option><option>2</option><option>3</option></select>
-        <button class="btn primary" type="submit">Play on this device</button>
+        <button class="btn primary big" type="submit">Play on this device</button>
       </form>
     </div>
   </section>
 
   <section class="screen panel" id="handoff" hidden aria-labelledby="handoffTitle">
+    <svg class="medal icon" aria-hidden="true"><use href="/icons.svg#lock"/></svg>
     <h2 id="handoffTitle">Pass the device</h2>
     <p id="handoffSummary"></p>
     <button type="button" class="btn primary big" id="revealSeat"></button>
   </section>
 
-  <section class="screen" id="screen-lobby" hidden>
-    <div class="panel">
-      <h2>Room</h2>
+  <section class="screen panel" id="screen-lobby" hidden>
+    <div class="lobby-invite">
+      <h2>Room code</h2>
       <div class="room-code" id="roomCode">····</div>
-      <div class="field share-link">
-        <label for="shareLink">Share this link</label>
-        <div class="field-row">
-          <input id="shareLink" readonly>
-          <button class="btn" id="copyLinkBtn" type="button">Copy</button>
-        </div>
+      <label for="shareLink">Invite friends</label>
+      <div class="field-row">
+        <input id="shareLink" readonly>
+        <button class="btn" id="copyLinkBtn" type="button">Copy link</button>
       </div>
-      <h3>Players present</h3>
+    </div>
+    <div class="lobby-seats">
+      <h3>At the table <span id="roomCount"></span></h3>
       <ul class="member-list" id="memberList"></ul>
       <div id="hostControls" hidden>
-        <div class="field">
-          <label for="roomBots">Fill with bots</label>
+        <div class="field-row">
+          <label for="roomBots">Add bots</label>
           <select id="roomBots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
         </div>
+        <p id="startHint"></p>
         <button class="btn primary big" id="startBtn" type="button">Start the Tribunal</button>
       </div>
-      <p class="waiting" id="lobbyWaiting">Waiting for the host to start…</p>
+      <p id="lobbyWaiting">Waiting for the host to start…</p>
     </div>
   </section>
 
   <section class="screen" id="screen-game" hidden>
     <h2 class="visually-hidden">Tribunal table</h2>
-    <section id="coach" class="panel" aria-label="Guided turn" hidden></section>
     <div class="players-bar" id="players"></div>
-    <div class="hint-bar"><span class="hint" id="hint">…</span><div class="hint-sub" id="hintSub"></div></div>
     <div class="board">
-      <ol id="turnSteps" class="turn-steps" aria-label="Turn steps"><li>Action</li><li>Depose</li><li>Draw</li></ol>
-      <div class="line-meta"><span id="lineMeta"></span><strong>Front →</strong></div>
-      <div class="line-wrap">
+      <div class="line-meta">
+        <button type="button" id="lineMeta" aria-haspopup="dialog"></button>
+        <ol id="turnSteps" class="turn-steps" aria-label="Turn steps"><li>Action</li><li>Depose</li><li>Draw</li></ol>
+        <div class="row-tools" data-row="line">
+          <button class="row-arrow" type="button" data-direction="-1" aria-label="Show figures at the back"><svg class="icon" aria-hidden="true"><use href="/icons.svg#left"/></svg></button>
+          <button class="row-arrow" type="button" data-direction="1" aria-label="Show figures toward the front"><svg class="icon" aria-hidden="true"><use href="/icons.svg#right"/></svg></button>
+        </div>
+        <button class="front-label" id="frontBtn" type="button">Front <svg class="icon" aria-hidden="true"><use href="/icons.svg#down"/></svg></button>
+      </div>
+      <div class="queue">
+        <div class="stock">
+          <button type="button" id="decks" aria-label="Decks and discards" aria-haspopup="dialog">
+            <span class="stack"><span class="back"><svg class="icon" aria-hidden="true"><use href="/icons.svg#crown"/></svg></span><span id="figuresLeft"></span></span>
+            <span class="stack"><span class="back"><svg class="icon" aria-hidden="true"><use href="/icons.svg#quill"/></svg></span><span id="tricksLeft"></span></span>
+          </button>
+        </div>
         <div class="line" id="line" role="group" aria-label="The line, front on the right"></div>
       </div>
       <div class="choice-bar" id="choice" role="group" aria-label="Decision" hidden></div>
-      <div class="controls" id="controls" role="group" aria-label="Your move"></div>
-      <div class="hand-wrap"><h3>Your dirty tricks <small id="handCue"></small></h3><div class="hand" id="hand" role="group" aria-label="Your Action cards"></div></div>
+      <div class="turn-bar">
+        <section id="coach" aria-label="Guided turn" hidden></section>
+        <div class="hint-bar"><span class="hint" id="hint">…</span><div class="hint-sub" id="hintSub"></div></div>
+        <div class="controls" id="controls" role="group" aria-label="Your move"></div>
+      </div>
+      <div class="hand-wrap">
+        <div class="hand-heading">
+          <h3>Your hand <span id="handCount"></span></h3>
+          <span id="handCue"></span>
+          <div class="row-tools" data-row="hand">
+            <button class="row-arrow" type="button" data-direction="-1" aria-label="Show earlier tricks"><svg class="icon" aria-hidden="true"><use href="/icons.svg#left"/></svg></button>
+            <button class="row-arrow" type="button" data-direction="1" aria-label="Show later tricks"><svg class="icon" aria-hidden="true"><use href="/icons.svg#right"/></svg></button>
+          </div>
+        </div>
+        <div class="hand" id="hand" role="group" aria-label="Your Action cards"></div>
+      </div>
     </div>
-    <aside class="side">
-      <h3>Proceedings</h3>
+    <aside class="side" aria-label="Recent moves">
+      <button id="recentBtn" type="button" class="nav-btn"><svg class="icon" aria-hidden="true"><use href="/icons.svg#log"/></svg>Log</button>
       <ol class="log" id="log"></ol>
     </aside>
   </section>
 </main>
 
-<footer class="note">
-  Guillotine Redux — an unofficial satire. Not affiliated with Wizards of the
-  Coast, Hasbro, or any billionaire. Depose responsibly.
-</footer>
+<footer>Unofficial satire. No gore. No affiliation with Wizards of the Coast, Hasbro, or any billionaire.</footer>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
   <div class="modal-card">
-    <button class="btn ghost modal-close" id="modalClose" type="button" aria-label="Close">✕</button>
-    <h2 id="modalTitle" class="visually-hidden"></h2>
+    <div class="modal-top">
+      <h2 id="modalTitle"></h2>
+      <button class="nav-btn" id="modalClose" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"/></svg></button>
+    </div>
     <div id="modalBody"></div>
   </div>
 </div>
@@ -144,6 +227,6 @@
 <div class="toast" id="toast" role="alert" hidden></div>
 <div class="visually-hidden" id="srLive" aria-live="polite"></div>
 
-<script type="module" src="/app.js?v=20261219b"></script>
+<script type="module" src="/app.js?v=20261219c"></script>
 </body>
 </html>

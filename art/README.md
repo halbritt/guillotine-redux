@@ -13,6 +13,22 @@ or corporate marks were used as inputs. The real-name roster and these generated
 had a legal review or a human caricaturist pass. See [the art direction](../direction-art.md)
 sections 4, 6 and 7.
 
+## Cover and type
+
+The cover uses the same WebPs as the deck. The
+[Paris skyline](../public/paris.webp) is a separate decorative engraving
+generated with OpenAI image generation. The brief called for French
+Revolution rooftops in black ink, a dome on the left, cathedral towers
+on the right and open space above the buildings. The 2172 × 724 WebP
+uses quality 88 with metadata stripped. The emblem, ribbon, rays, card
+backs and controls use local SVGs.
+
+The browser loads the Latin variable weights of
+[Fraunces](https://fontsource.org/fonts/fraunces) from Fontsource 5.3.2
+and [DM Sans](https://fontsource.org/fonts/dm-sans) from Fontsource 5.3.1.
+The font files and their SIL Open Font Licenses live in
+[public/fonts](../public/fonts/). All artwork and type are served locally.
+
 ## Replace one portrait
 
 1. Look up the bare card ID in [the client map](../shared/portraits.js).

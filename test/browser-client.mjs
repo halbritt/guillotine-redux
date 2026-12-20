@@ -31,7 +31,10 @@ async function checkCards(page) {
       await image.decode();
       if (!image.alt || !c.getAttribute('aria-label').includes(image.alt) ||
           new URL(image.src).origin !== location.origin) errors.push('image ' + c.dataset.card);
-      if (c.querySelector('.pts').getBoundingClientRect().bottom > image.getBoundingClientRect().top) {
+      // The cover fans out its cards. Measure in card coordinates, since
+      // the screen-aligned boxes of two separate tilted elements overlap.
+      const seal = c.querySelector('.pts');
+      if (seal.offsetParent !== c || image.offsetParent !== c || seal.offsetTop + seal.offsetHeight > image.offsetTop) {
         errors.push('seal over image ' + c.dataset.card);
       }
       if (c.getAnimations({ subtree: true }).length) errors.push('moving portrait ' + c.dataset.card);
@@ -67,7 +70,7 @@ try {
     await page.locator('#showcase .portrait').first().waitFor();
     const version = new URL(await page.locator('script[type=module]').getAttribute('src'), url).search;
     assert.match(version, /^\?v=[a-z0-9-]+$/);
-    const expected = ['/app.js', '/style.css', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
+    const expected = ['/app.js', '/style.css', '/gallery.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
       '/shared/cards.js', '/shared/tutorial.js'].map(path => path + version);
     expected.push('/shared/portraits.js');
     assert.deepEqual(modules.sort(), expected.sort(), 'all transitive imports must bypass legacy browser caches');
@@ -97,6 +100,7 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#hand .card').count(), 5);
     await click(page.locator('#homeBtn'));
+    await click(page.locator('#leaveConfirm'));
     const suggested = async selector => {
       assert.equal(await page.locator('.lesson-next').count(), 1);
       const next = page.locator(selector + '.lesson-next');
@@ -159,12 +163,15 @@ try {
     await click(page.getByRole('button', { name: 'Keep playing' }));
     assert.equal(await page.locator('#coach').isVisible(), false);
     await click(page.locator('#homeBtn'));
+    await click(page.locator('#leaveConfirm'));
     await click(page.locator('#tutorialBtn'));
     await click(page.getByRole('button', { name: 'Skip tutorial' }));
     assert.equal(await page.locator('#coach').isVisible(), false);
     assert.ok(await page.locator('#line .card').count() >= 12);
 
     await click(page.locator('#homeBtn'));
+    await click(page.locator('#leaveConfirm'));
+    await click(page.locator('#passMode'));
     await page.locator('#localNames').fill('Second Seat');
     await click(page.getByRole('button', { name: 'Play on this device' }));
     await page.locator('#revealSeat').waitFor();
@@ -192,18 +199,23 @@ try {
     await page.keyboard.press('h');
     await page.getByRole('dialog', { name: 'How to play' }).waitFor();
     await page.keyboard.press('Shift+Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'replayTutorial');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Action glossary');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'modalClose');
     await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('dialog').count(), 0);
     await click(page.locator('#homeBtn'));
+    await click(page.locator('#leaveConfirm'));
 
     await page.locator('#nameInput').fill('Host Player');
+    await click(page.locator('#onlineMode'));
     await click(page.locator('#createBtn'));
     await page.locator('#roomCode').waitFor();
     const code = await page.locator('#roomCode').textContent();
     const guest = await context.newPage();
     await guest.goto(url);
     await guest.locator('#nameInput').fill('Guest Player');
+    await click(guest.locator('#onlineMode'));
     await guest.locator('#joinCode').fill(code);
     await guest.locator('#joinBtn').click();
     await page.getByText('Guest Player', { exact: true }).waitFor();
@@ -234,6 +246,7 @@ try {
     await interrupt.clock.setFixedTime(new Date(159));
     await interrupt.goto(url);
     await interrupt.locator('#nameInput').fill('Opening Seat');
+    await click(interrupt.locator('#passMode'));
     await interrupt.locator('#localNames').fill('Interrupt Seat');
     await click(interrupt.getByRole('button', { name: 'Play on this device' }));
     await interrupt.locator('#revealSeat').waitFor();

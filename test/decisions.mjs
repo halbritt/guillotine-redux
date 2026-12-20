@@ -35,8 +35,9 @@ try {
       await page.goto(url);
       await page.locator('#nameInput').fill('Ada');
       if (shared) {
+        await click('#passMode');
         await loc('#localNames').fill('Bo');
-        await click('#localSetup button');
+        await click('#localSetup [type=submit]');
         await reveal();
       } else {
         await loc('#botCount').selectOption('1');

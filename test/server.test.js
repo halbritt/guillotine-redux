@@ -44,15 +44,31 @@ test('same-origin portrait manifest and real WebPs are served with the correct t
 });
 
 test('browser entry and module graph are fresh even when legacy URLs are cached', async () => {
-  const assets = ['/', '/index.html', '/style.css', '/app.js', '/sounds.js', '/tooltips.js', '/shared/cards.js', '/shared/ai.js',
+  const assets = ['/', '/index.html', '/style.css', '/app.js', '/gallery.js', '/sounds.js', '/tooltips.js', '/shared/cards.js', '/shared/ai.js',
     '/shared/engine.js', '/shared/tutorial.js', '/shared/portraits.js'];
   for (const path of assets) {
-    for (const query of ['', '?v=20261219b']) {
+    for (const query of ['', '?v=20261219b', '?v=20261219c']) {
       const r = await fetch(base + path + query, { method: 'HEAD' });
       assert.equal(r.status, 200, path);
       assert.equal(r.headers.get('cache-control'), 'private, no-store', path);
       assert.match(r.headers.get('content-security-policy'), /script-src 'self';/);
     }
+  }
+});
+
+test('cover artwork, icons, local fonts and licenses ship with the client', async () => {
+  for (const file of ['icons', 'tribunal', 'ribbon', 'brocade', 'rays', 'paper']) {
+    const svg = await fetch(base + '/' + file + '.svg', { method: 'HEAD' });
+    assert.equal(svg.headers.get('content-type'), 'image/svg+xml', file);
+  }
+  const skyline = await fetch(base + '/paris.webp', { method: 'HEAD' });
+  assert.equal(skyline.headers.get('content-type'), 'image/webp');
+  for (const font of ['fraunces', 'dm-sans']) {
+    const file = await fetch(base + '/fonts/' + font + '.woff2');
+    assert.equal(file.headers.get('content-type'), 'font/woff2');
+    assert.equal(Buffer.from(await file.arrayBuffer()).toString('ascii', 0, 4), 'wOF2');
+    const license = await fetch(base + '/fonts/' + font + '-LICENSE.txt');
+    assert.match(await license.text(), /SIL Open Font License/);
   }
 });
 

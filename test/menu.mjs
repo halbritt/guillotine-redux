@@ -1,0 +1,185 @@
+// First visit, gallery, narrow tables and multiplayer setup, on loopback only.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from '../server/server.js';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const server = createServer().listen(0, '127.0.0.1');
+await once(server, 'listening');
+const url = 'http://127.0.0.1:' + server.address().port;
+const errors = [];
+let browser;
+
+async function visit(width, height, link = url) {
+  const touch = width < 700;
+  const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
+  page.setDefaultTimeout(6500);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', request => assert.equal(new URL(request.url()).origin, url));
+  await page.clock.setFixedTime(new Date(72));
+  await page.goto(link);
+  await page.locator('#showcase .card').first().waitFor({ state: 'attached' });
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+
+async function checkWidth(page) {
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+    [...document.querySelectorAll('.modal-card, .card')].every(el => el.scrollWidth <= el.clientWidth + 1)),
+  'the page, dialog and cards should fit without clipping');
+}
+
+async function gallery(page) {
+  const trio = () => page.locator('#showcase .card').evaluateAll(cards => cards.map(c => c.dataset.card));
+  const before = await trio();
+  await page.click('#shuffleBtn');
+  const after = await trio();
+  assert.equal(new Set([...before, ...after]).size, 6);
+  await checkWidth(page);
+  await page.locator('#galleryBtn').press('Enter');
+  const grid = page.locator('.gallery-grid button');
+  assert.equal(await grid.count(), 46);
+  await checkWidth(page);
+  await page.getByRole('combobox', { name: 'Category' }).selectOption('purple');
+  assert.equal(await grid.count(), 15);
+  const search = page.getByRole('searchbox', { name: 'Find a figure' });
+  const start = await search.boundingBox();
+  await search.fill('no such figure');
+  assert.equal(await grid.count(), 0);
+  assert.match(await page.locator('.result-count').innerText(), /No matching/);
+  assert.equal((await search.boundingBox()).y, start.y);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  assert.equal(await grid.count(), 46);
+  assert.equal(await search.inputValue(), '');
+  await search.fill('QUERIES');
+  assert.equal(await grid.count(), 2);
+  await grid.first().click();
+  await page.getByRole('dialog', { name: 'Larry Page' }).waitFor();
+  await checkWidth(page);
+  assert.ok(await page.locator('.inspect-card .cat').evaluate(label => {
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    return range.getClientRects().length === 1;
+  }), 'the category fits between the seal and the icons');
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('dialog', { name: 'Sergey Brin' }).waitFor();
+  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('dialog', { name: 'Larry Page' }).waitFor();
+  await page.click('.gallery-nav .all');
+  assert.equal(await grid.count(), 2);
+  assert.equal(await search.inputValue(), 'QUERIES');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'galleryBtn');
+}
+
+async function seats(page) {
+  await page.click('#passMode');
+  await page.fill('#nameInput', 'Ada');
+  await page.fill('#localNames', 'ada');
+  await page.click('#localSetup [type=submit]');
+  assert.match(await page.locator('#toast').innerText(), /different name/);
+  await page.fill('#localNames', 'Jules');
+  await page.click('#addSeat');
+  await page.getByRole('textbox', { name: 'Player 3' }).fill('Paulette');
+  assert.equal(await page.locator('#localBots option:disabled').count(), 1);
+  await page.selectOption('#localBots', '2');
+  assert.ok(await page.isDisabled('#addSeat'));
+  assert.match(await page.locator('#seatCount').innerText(), /5 of 5/);
+  await page.getByRole('button', { name: 'Remove player 3' }).click();
+  assert.ok(await page.isEnabled('#addSeat'));
+  await checkWidth(page);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'passMode');
+  assert.equal(await page.inputValue('#nameInput'), 'Ada');
+}
+
+async function table(page) {
+  await page.click('#soloBtn');
+  await page.locator('#line .front').waitFor();
+  const handIds = () => page.locator('#hand .card').evaluateAll(cards => cards.map(c => c.dataset.card));
+  const dealt = await handIds();
+  await checkWidth(page);
+  assert.ok(await page.locator('#hand .targetable').first().evaluate(card => {
+    const rect = card.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth;
+  }), 'the opening hand shows a playable trick');
+  if (page.viewportSize().width < 700) {
+    await page.tap('[data-row=line] [data-direction="-1"]');
+    await page.locator('#frontBtn.away').waitFor();
+    await page.tap('#frontBtn');
+    await page.locator('#frontBtn:not(.away)').waitFor();
+    assert.ok(await page.locator('#line .front').evaluate(el => el.getBoundingClientRect().right <= innerWidth));
+    await page.tap('[data-row=hand] [data-direction="-1"]');
+    await page.tap('[data-row=hand] [data-direction="1"]');
+  }
+  await page.click('#lineMeta');
+  await page.getByRole('dialog', { name: 'Decks and discards' }).waitFor();
+  assert.match(await page.locator('#modalBody').innerText(), /figures.*tricks/);
+  await page.click('#modalClose');
+  await page.click('#homeBtn');
+  await page.click('#stayBtn');
+  assert.deepEqual(await handIds(), dealt);
+  await page.click('#homeBtn');
+  await page.click('#leaveConfirm');
+  await page.locator('#soloBtn').waitFor();
+  assert.deepEqual(await handIds(), []);
+}
+
+async function invite() {
+  const host = await visit(1280, 720);
+  await host.click('#onlineMode');
+  await host.fill('#nameInput', 'Host');
+  await host.click('#createBtn');
+  await host.locator('#memberList li').waitFor();
+  assert.ok(await host.isDisabled('#startBtn'));
+  const link = await host.inputValue('#shareLink');
+  assert.deepEqual([...new URL(link).searchParams], [['room', await host.locator('#roomCode').innerText()]]);
+  // A successful copy must not mask a later denial of clipboard access.
+  await host.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: {
+    async writeText(text) {
+      if (this.copied) throw new Error('Clipboard unavailable');
+      this.copied = text;
+    },
+  } }));
+  await host.click('#copyLinkBtn');
+  assert.equal(await host.evaluate(() => navigator.clipboard.copied), link);
+  assert.equal(await host.locator('#copyLinkBtn').innerText(), 'Copied');
+  await host.click('#copyLinkBtn');
+  assert.equal(await host.locator('#copyLinkBtn').innerText(), 'Copy link');
+  assert.ok(await host.locator('#shareLink').evaluate(el =>
+    document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === el.value.length));
+  await host.selectOption('#roomBots', '4');
+  const guest = await visit(390, 844, link);
+  assert.equal(await guest.inputValue('#joinCode'), new URL(link).searchParams.get('room'));
+  assert.ok(await guest.locator('#joinSetup').evaluate(el => el === el.parentElement.firstElementChild));
+  await guest.fill('#nameInput', 'Guest');
+  await guest.tap('#joinBtn');
+  await host.locator('#memberList li').nth(1).waitFor();
+  assert.equal(await host.inputValue('#roomBots'), '3');
+  assert.ok(await host.isEnabled('#startBtn'));
+  await guest.locator('#memberList li').nth(1).waitFor();
+  assert.ok(await guest.isHidden('#hostControls'));
+  await checkWidth(guest);
+  await guest.close();
+  await host.close();
+}
+
+try {
+  browser = await chromium.launch({ args: ['--disable-gpu', '--no-proxy-server', '--disable-dev-shm-usage'] });
+  for (const [width, height] of [[1440, 900], [844, 390], [390, 844], [320, 568]]) {
+    const page = await visit(width, height);
+    await checkWidth(page);
+    await gallery(page);
+    await seats(page);
+    await table(page);
+    await page.close();
+    console.log(width, 'gallery, seats, table navigation and exit passed');
+  }
+  await invite();
+  assert.deepEqual(errors, []);
+  console.log('Room links, manual copy fallback and seat limits passed');
+} finally {
+  await browser?.close();
+  server.closeAllConnections();
+  server.close();
+}

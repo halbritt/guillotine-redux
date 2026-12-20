@@ -20,16 +20,22 @@ Private Security cards stay generic.
   Follow the cues to move Larry Ellison to the front, collect him, draw,
   skip an Action and see a chained collection. Normal days start with twelve
   figures. Help lets you replay the lesson.
-- **Solo** runs locally against one to four bots. They plan from their own
+- **Card gallery** lets you browse the 46 illustrations. Search by name or
+  title, filter by category, then open a card to read its effect. Use the
+  left and right arrows to browse the results. The shuffle button beside
+  the gallery swaps the three portraits on the cover.
+- **Play solo** runs locally against one to four bots. They plan from their own
   seat's view. Other hands become visible only when a played card grants a
   peek. The bot estimates unknown cards with a separate deal.
-- **Pass and play** shares one device between named players, with optional
-  bots. Hand the device to the named player before revealing a hand. A
-  different person may need to decide in the middle of a turn. Changing
+- **Pass & play** shares one device between named players. Use **Add player**
+  for each extra seat and add bots if you like. Hand the device to the
+  named player before revealing a hand. A different player may need
+  to decide in the middle of a turn. Changing
   windows covers private information. Local games live in the page and
   end on reload. A shared screen relies on players respecting the handoff.
-- **Online** seats two to five people and bots. Share the four-character
-  code or room link. Only the host starts play and can replace a guest
+- **Play online** seats two to five people and bots. Share the four-character
+  code or room link. The link fills in the code so a guest can enter a
+  name and choose **Join**. Only the host starts play and can replace a guest
   with a bot. Reload the same tab to reattach. Replacement retires the
   guest's seat permanently. A temporary connection failure keeps your
   seat and retries. If the room expired or the host replaced you while
@@ -42,7 +48,9 @@ Use **1–9** to pick a trick, **S** to skip, arrow keys to move focus,
 **Enter** to activate and **Esc** to dismiss a tip or cancel a move.
 **Space** picks up and drops a card during a reorder. Open Help with
 **H** or **?**, the Log with **L**, and Settings with **,**. Scroll the
-hand and line sideways on smaller screens. Tap a score for the breakdown.
+hand and line sideways on smaller screens or use the arrow buttons.
+**Front** returns to the next figure. Tap the day to check the decks and
+read discarded tricks. Tap a score for the breakdown.
 
 ### Tips and sound
 
@@ -110,6 +118,7 @@ checks use the local package by default.
 ```sh
 npm install --no-save --no-package-lock playwright
 npx playwright install chromium
+node test/menu.mjs
 node test/browser-client.mjs
 node test/feedback.mjs
 node test/online-browser.mjs
