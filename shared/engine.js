@@ -3,7 +3,7 @@
 // Line convention: line[0] is the FRONT (next to be deposed).
 // Rules baseline + Redux rulings: direction-ux.md §1/§9, direction-art.md.
 
-import { NOBLES, ACTIONS, NOBLE_BY_ID, ACTION_BY_ID } from './cards.js?v=20261220s';
+import { NOBLES, ACTIONS, NOBLE_BY_ID, ACTION_BY_ID } from './cards.js?v=20261220t';
 
 export class IllegalMove extends Error {}
 

@@ -1,24 +1,24 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220s';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220s';
-import { botStep } from '/shared/ai.js?v=20261220s';
-import { actingSeat, advanceBots } from './pace.js?v=20261220s';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220s';
+import { createTutorial } from '/shared/tutorial.js?v=20261220t';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220t';
+import { botStep } from '/shared/ai.js?v=20261220t';
+import { actingSeat, advanceBots } from './pace.js?v=20261220t';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220t';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220s';
-import { createTooltips } from './tooltips.js?v=20261220s';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220s';
-import { reviewMarkup } from './confirmation.js?v=20261220s';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220s';
-import { deckPanel, renderDiscards } from './discards.js?v=20261220s';
-import { openGuide } from './guide.js?v=20261220s';
-import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220s';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220s';
-import { createSeatBar, playerName } from './players.js?v=20261220s';
-import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220s';
-import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220s';
-import { createReader } from './reader.js?v=20261220s';
-import { setupGallery } from './gallery.js?v=20261220s';
+import { createSounds, turnSounds } from './sounds.js?v=20261220t';
+import { createTooltips } from './tooltips.js?v=20261220t';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220t';
+import { reviewMarkup } from './confirmation.js?v=20261220t';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220t';
+import { deckPanel, renderDiscards } from './discards.js?v=20261220t';
+import { openGuide } from './guide.js?v=20261220t';
+import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220t';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220t';
+import { createSeatBar, playerName } from './players.js?v=20261220t';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220t';
+import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220t';
+import { createReader } from './reader.js?v=20261220t';
+import { setupGallery } from './gallery.js?v=20261220t';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -1013,16 +1013,36 @@ function confirmMove(review, commit) {
   const panel = document.createElement('div');
   panel.id = 'consequence';
   panel.innerHTML = reviewMarkup(review);
-  confirmation = { panel, commit, from };
+  confirmation = { panel, commit, from, follow: true };
   renderControls(view);
   renderCoach(view);
   showFront();
-  const controls = $('#controls');
-  if (controls.offsetHeight <= window.innerHeight) {
-    controls.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  }
-  focusElement($('#confirmMove'));
+  focusElement($('#confirmMove'), false);
+  keepReviewInView();
 }
+
+function keepReviewInView() {
+  if (!confirmation) return;
+  confirmation.width = innerWidth;
+  confirmation.height = innerHeight;
+  const controls = $('#controls');
+  if (!confirmation.follow || !controls.contains(document.activeElement)) return;
+  const bar = controls.closest('.turn-bar');
+  const target = bar.offsetHeight <= innerHeight ? bar
+    : controls.offsetHeight <= innerHeight ? controls : document.activeElement;
+  target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+}
+
+// Follow a focused review through rotation, unless the player has
+// scrolled away to look at the table. Scroll can arrive before resize.
+window.addEventListener('scroll', () => {
+  if (!confirmation || confirmation.width !== innerWidth || confirmation.height !== innerHeight) return;
+  const button = document.activeElement;
+  if (!$('#controls').contains(button)) return;
+  const { top, bottom } = button.getBoundingClientRect();
+  confirmation.follow = top >= -1 && bottom <= innerHeight + 1;
+});
+window.addEventListener('resize', keepReviewInView);
 
 function lessonMoveBlock(distance) {
   return tutorial && view.day === 1 && !view.players[0].pile.length && distance !== 2
@@ -1176,6 +1196,8 @@ function showChoiceRow(box, title, instruction, options, pick) {
   choiceSize = new ResizeObserver(() => {
     revealChoice();
     update();
+    // The paging arrows can add another row above Confirm.
+    keepReviewInView();
   });
   choiceSize.observe(row);
   if (cards.length) choiceSize.observe(cards[0]);

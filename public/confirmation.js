@@ -1,9 +1,9 @@
 // The confirmation, keyboard description and hold tip all come from the
 // same public forecast. Values include changes to earlier cards in a pile.
-import { NOBLE_BY_ID } from '../shared/cards.js?v=20261220s';
-import { previewCollection } from '../shared/engine.js?v=20261220s';
+import { NOBLE_BY_ID } from '../shared/cards.js?v=20261220t';
+import { previewCollection } from '../shared/engine.js?v=20261220t';
 import { portraits } from '../shared/portraits.js';
-import { esc, icon, signed, trickType } from './ui.js?v=20261220s';
+import { esc, icon, signed, trickType } from './ui.js?v=20261220t';
 
 function portrait(c) {
   return `<img class="c-${c.color}" src="${portraits[c.uid.slice(2)].src}" width="44" height="44" alt="">`;

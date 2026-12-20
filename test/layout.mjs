@@ -38,11 +38,17 @@ async function check(engine) {
     await page.selectOption('#botCount', '1');
     await page.tap('#soloBtn');
     await page.tap('#hand [data-card="a:embargoed#0"]');
-    const resize = async (width, height = 844) => {
+    const settle = () => page.evaluate(() => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }));
+    const setSize = async (width, height = 844) => {
       await page.setViewportSize({ width, height });
       await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height]);
       // Read after layout and the next resize observer delivery.
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await settle();
+    };
+    const resize = async (width, height) => {
+      await setSize(width, height);
       assert.ok(await row.evaluate(el => el.scrollWidth - el.clientWidth - el.scrollLeft <= 1));
       assert.equal(await page.locator('#hand .selected').getAttribute('data-card'), 'a:embargoed#0');
       assert.equal(await page.locator('#confirmMove').count(), 0);
@@ -84,8 +90,38 @@ async function check(engine) {
       const rect = card.getBoundingClientRect();
       return rect.top >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth;
     }));
+    // At 320px the paging arrows appear above the review after the cards
+    // reflow. Check the actual viewport before any tap can scroll it for us.
+    await setSize(390, 844);
+    await page.reload();
+    await page.selectOption('#botCount', '2');
+    await page.tap('#soloBtn');
+    await page.tap('#hand [data-card="a:ipo#0"]');
+    await page.tap('#controls .primary');
+    await page.tap('#confirmMove');
+    await page.tap('#choice .card:nth-child(2)');
+    const review = page.locator('#controls');
+    const checkReview = async (width, height) => {
+      await setSize(width, height);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'confirmMove');
+      assert.ok(await review.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.top >= -1 && rect.bottom <= innerHeight + 1;
+      }), 'Review visible at ' + width + '×' + height);
+    };
+    await checkReview(320, 568);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle();
+    await setSize(340, 600);
+    assert.equal(await page.evaluate(() => scrollY), 0, 'Keep the table in view after scrolling away');
+    await review.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await settle();
+    await checkReview(568, 320);
+    await checkReview(390, 844);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#confirmMove').count(), 0);
     assert.deepEqual(errors, []);
-    console.log(engine, browser.version(), 'larger cards, selected seat, targeting and rotation passed');
+    console.log(engine, browser.version(), 'larger cards, selected seat, targeting, rotation and move reviews passed');
   } finally {
     await browser.close();
   }
