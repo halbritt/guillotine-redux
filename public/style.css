@@ -370,7 +370,8 @@ h1 img { width: 46%; height: auto; margin: 0 auto -.9%; }
 .host-room p { text-align: center; margin-top: .68rem; font-size: .85rem; }
 #joinCode, .room-code { font-weight: 800; letter-spacing: .22em; text-transform: uppercase; }
 #joinSetup label { display: block; margin-bottom: .44rem; }
-#otherSeats { display: grid; gap: .5rem; margin-top: .75rem; }
+#otherSeats { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin-top: .75rem; }
+#otherSeats .btn { flex: 0 0 44px; padding-inline: 0; }
 #addSeat { color: var(--red); margin: .25rem 0 .5rem; }
 #localSetup > .field-row { margin-bottom: 1rem; }
 #seatCount { margin-left: auto; font-size: .85rem; color: var(--muted); }
@@ -662,7 +663,7 @@ body[data-screen="game"] footer { display: none; }
 }
 .valuation .glyph { width: .94rem; height: .94rem; }
 .line .c-grey:has(.neg) .valuation { background: #f6ded3; color: #91251a; }
-.line .front { box-shadow: 0 0 0 4px var(--gold), 0 4px 0 4px #00181099; }
+.line:not(:has(.targetable)) .front { box-shadow: 0 0 0 4px var(--gold), 0 4px 0 4px #00181099; }
 :is(.line, .pile-row):has(.targetable) .card:not(.targetable, .selected) {
   background-color: #d8e0d3; --cat: #3e4c47; --tint: #c2cebe;
 }
@@ -691,7 +692,9 @@ kbd {
   display: inline-block; padding: .18rem .29rem; border: 1px solid #fff9;
   font: 650 .75rem/1 var(--sans); background: #fff1; border-radius: 4px;
 }
-@media (hover: none) { kbd { display: none; } }
+@media (hover: none), (max-width: 559px) {
+  kbd, #handCue span { display: none; }
+}
 .controls:empty, #coach:not([hidden]) ~ .hint-bar, .turn-bar:has(#consequence) .hint-bar { display: none; }
 #screen-game .btn { font-size: 1rem; min-height: 46px; position: relative; }
 #screen-game .controls .btn { min-width: 44px; }

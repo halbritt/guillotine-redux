@@ -25,8 +25,8 @@ async function visit(width, height, link = url) {
 
 async function checkWidth(page) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
-    [...document.querySelectorAll('.modal-card, .card')].every(el => el.scrollWidth <= el.clientWidth + 1)),
-  'the page, dialog and cards should fit without clipping');
+    [...document.querySelectorAll('.panel, .modal-card, .card')].every(el => el.scrollWidth <= el.clientWidth + 1)),
+  'the page, setup panels, dialog and cards should fit without clipping');
 }
 
 async function gallery(page) {
@@ -85,8 +85,15 @@ async function seats(page) {
   await page.selectOption('#localBots', '2');
   assert.ok(await page.isDisabled('#addSeat'));
   assert.match(await page.locator('#seatCount').innerText(), /5 of 5/);
+  await checkWidth(page);
   await page.getByRole('button', { name: 'Remove player 3' }).click();
   assert.ok(await page.isEnabled('#addSeat'));
+  await page.selectOption('#localBots', '0');
+  for (let seat = 3; seat <= 5; seat++) {
+    await page.click('#addSeat');
+    await page.getByRole('textbox', { name: 'Player ' + seat }).fill('Player with long name ' + seat);
+  }
+  assert.ok(await page.isDisabled('#addSeat'));
   await checkWidth(page);
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'passMode');

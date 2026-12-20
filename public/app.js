@@ -540,7 +540,9 @@ function render() {
   const v = view;
   const steps = [...$('#turnSteps').children];
   steps.forEach(step => step.removeAttribute('aria-current'));
-  if (v.phase !== 'gameover') steps[v.phase === 'action' ? 0 : 1].setAttribute('aria-current', 'step');
+  // Both tricks and collections can pause for a decision. Draw is automatic.
+  const collecting = v.phase === 'collect' || ['clown', 'discardAction'].includes(v.pendingChoice?.type);
+  if (v.phase !== 'gameover') steps[collecting ? 1 : 0].setAttribute('aria-current', 'step');
   const previous = markFocus();
   const sameLine = renderedVersion === v.version;
   renderedVersion = v.version;
@@ -827,8 +829,8 @@ function renderHand(v) {
   if (!mine.hand.length) hand.innerHTML = '<span class="hand-empty">No tricks left — the line decides.</span>';
   else if (myTurn() && !sel && v.phase === 'action') {
     const count = hand.querySelectorAll('.targetable').length;
-    const shortcut = count && matchMedia('(hover: hover)').matches ? ' · Press 1–9 to select' : '';
-    $('#handCue').textContent = `${count} playable${shortcut}`;
+    const shortcut = count ? '<span> · Press 1–9 to select</span>' : '';
+    $('#handCue').innerHTML = `${count} playable${shortcut}`;
   }
 }
 

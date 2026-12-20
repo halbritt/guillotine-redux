@@ -23,6 +23,7 @@ try {
     const focus = () => page.evaluate(() => document.activeElement.dataset.card || document.activeElement.id);
     const confirm = () => click('#confirmMove');
     const cancel = () => key('Escape');
+    const step = () => page.locator('#turnSteps [aria-current=step]').textContent();
     const consequence = async re => assert.match(await loc('#consequence').textContent(), re);
     const reveal = async () => {
       await loc('#handoff').waitFor();
@@ -167,6 +168,7 @@ try {
     await consequence(/Remove/);
     await cancel();
     assert.equal(await page.locator('#choice .card').count(), 5);
+    assert.equal(await step(), 'Action');
     await key('Enter');
     await confirm();
     assert.equal(await page.locator('#choice .card').count(), 4);
@@ -179,6 +181,7 @@ try {
     await key('Enter');
     await confirm();
     assert.equal(await page.locator('#choice .portrait').count(), 3);
+    assert.equal(await step(), 'Action');
     assert.deepEqual(await page.locator('#choice .pts').allTextContents(), ['-1', '2', '1']);
     assert.deepEqual(await page.locator('#choice .valuation').allTextContents(), ['-1 now', '+2 now', '+1 now']);
     assert.match(await loc('#choice [data-card="n:guard5"]').getAttribute('aria-label'), /For Ada, 1 point/);
@@ -198,6 +201,7 @@ try {
     await loc('#choice').waitFor({ state: 'hidden' });
     assert.equal(await loc(whistle + ' .pts').textContent(), '-1');
     await loc('#controls .primary').waitFor();
+    assert.equal(await step(), 'Depose');
 
     await start(2021);
     await key('4');
@@ -214,6 +218,7 @@ try {
     assert.equal(await loc('.you .p-score').textContent(), '0');
     assert.equal(await page.locator('.you [data-card="n:clown"]').count(), 0);
     assert.doesNotMatch(await loc('#choice').textContent(), /−2/);
+    assert.equal(await step(), 'Depose');
     assert.match(await loc('.target-player').textContent(), /-2/);
     await key('Enter');
     await consequence(/0 to -2.*Ada stays at 0/);
