@@ -1005,7 +1005,7 @@ body[data-screen="game"] footer { display: none; }
 #lineIndex span { text-decoration: underline; text-underline-offset: .26rem; text-decoration-color: var(--quiet); }
 #lineIndex .icon { width: 1.14rem; color: var(--gold); }
 .turn-steps { margin-inline: auto; gap: .62rem; font-size: .88rem; font-weight: 700; color: var(--quiet); counter-reset: steps; }
-.turn-steps li { gap: .5rem; counter-increment: steps; }
+.turn-steps li { white-space: nowrap; gap: .5rem; counter-increment: steps; }
 .turn-steps li::before {
   content: counter(steps); width: 1.43rem; height: 1.43rem; border: 1px solid;
   font-size: .78rem; border-radius: 50%; display: grid; place-content: center;
@@ -1237,19 +1237,44 @@ kbd {
   .large-cards #choice .card:not(.action-card) .cname { font-size: 1.32rem; }
 }
 #coach {
-  display: flex; align-items: center; gap: 1rem; color: #ffe9a3;
-  font-size: 1rem; font-weight: 650; flex: 1 1 26rem; line-height: 1.35;
+  display: flex; align-items: center; gap: 1rem; flex: 1 1 32rem;
+  color: var(--cream); font-size: 1rem; font-weight: 540; line-height: 1.35;
 }
+#coachCue { flex: 1; min-width: 0; }
+#coachCue strong {
+  display: flex; flex-wrap: wrap; gap: .34rem .65rem; align-items: center;
+  font: 760 1.22rem/1.15 var(--serif); margin-bottom: .34rem;
+}
+#coachCue strong span {
+  display: inline-block; padding: .2rem .48rem; white-space: nowrap; border-radius: .3rem;
+  color: var(--ink); background-color: var(--gold); font: 800 .84rem/1.1 var(--sans);
+}
+#findLessonCard { color: var(--gold); border: 1px solid; font-size: .93rem; }
+#findLessonCard:hover { background-color: #ffeebb16; }
+#findLessonCard .icon { width: 1.08rem; height: 1.08rem; }
+.practice-pile { display: flex; padding-left: .6rem; }
+.practice-pile img { border: 2px solid var(--gold); border-radius: 50%; margin-left: -.6rem; }
 #coach .btn { flex: none; }
 #screen-game #coach .ghost { border: none; font-size: .88rem; text-decoration: underline; text-underline-offset: .23em; padding-inline: .33rem; }
 #coach:has(~ .controls #consequence) { flex-basis: 100%; }
+@media (max-width: 680px) {
+  #coach { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  #coachCue strong { font-size: 1.03rem; }
+  #coachCue strong span { font-size: .77rem; }
+  #coach:has(#findLessonCard) { row-gap: .08rem; }
+  #findLessonCard { padding: .34rem .47rem; gap: .34rem; font-size: .84rem; }
+  #coach:has(#findLessonCard) #coachCue { grid-row: span 2; }
+  #coach:has(.practice-pile) #coachCue { grid-column: 1 / -1; grid-row: 1; }
+  .practice-pile img { width: 2.18rem; height: auto; }
+}
 #screen-game .lesson-next { outline: 3px solid #ffe082; outline-offset: 1px; }
+#screen-game .card.lesson-next { scroll-margin-block: 1rem; }
 #coach:not([hidden]) ~ .controls .primary:not(.lesson-next) {
   background: #203b34; border-color: #f7ebcd80; color: var(--cream); box-shadow: none;
 }
 .next-label { color: var(--ink); background: #ffe48e; text-transform: uppercase; letter-spacing: .07em; }
 #screen-game .btn.lesson-next { margin-top: .28rem; }
-.btn .next-label { top: -.88rem; }
+.btn .next-label { top: -.88rem; padding-inline: .28rem; }
 
 /* A hand of tricks. The suit mark and words keep the meaning visible
    without depending on the accent colour or a hover interaction. */
@@ -1600,6 +1625,9 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
   .front-label { padding-inline: .27rem; }
 }
 @media (max-width: 375px) {
+  .turn-steps { gap: .38rem; }
+  .turn-steps li { gap: .32rem; }
+  .turn-steps li:not(:last-child)::after { width: .62rem; }
   .score-pages { gap: .2rem; }
   #pileIndex { white-space: nowrap; }
   .score-table button { gap: .24rem; }

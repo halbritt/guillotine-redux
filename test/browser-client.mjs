@@ -70,7 +70,7 @@ try {
     await page.locator('#showcase .portrait').first().waitFor();
     const version = new URL(await page.locator('script[type=module]').getAttribute('src'), url).search;
     assert.match(version, /^\?v=[a-z0-9-]+$/);
-    const expected = ['/app.js', '/style.css', '/gallery.js', '/lobby.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/confirmation.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
+    const expected = ['/app.js', '/style.css', '/gallery.js', '/lesson.js', '/lobby.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/confirmation.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
       '/shared/cards.js', '/shared/tutorial.js'].map(path => path + version);
     expected.push('/shared/portraits.js');
     assert.deepEqual(modules.sort(), expected.sort(), 'all transitive imports must bypass legacy browser caches');
@@ -115,10 +115,27 @@ try {
     assert.equal(await page.locator('#line .front').getAttribute('data-card'), 'n:martyr');
     await assertFront(page, { top: true });
     await checkCards(page);
+    const findPracticeCard = async uid => {
+      await click(page.getByRole('button', { name: 'Find card' }));
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.card), uid);
+      const card = await page.locator('.lesson-next').evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const mark = el.querySelector('.next-label').getBoundingClientRect();
+        return { x: r.x, y: mark.top, right: r.right, bottom: r.bottom,
+          hit: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
+      });
+      assert.ok(card.hit && card.y >= 0 && card.bottom <= 844 && card.x >= 0 && card.right <= width,
+        JSON.stringify(card));
+      assert.equal(await page.locator('#confirmMove').count(), 0);
+    };
+    await findPracticeCard('a:posted#0');
+    await suggested('#hand [data-card="a:posted#0"]');
     await page.keyboard.press('s');
     assert.equal(await page.locator('#hand .card').count(), 5);
     if (width === 1280) await page.keyboard.press('2');
     else await click(page.locator('#hand [data-card="a:posted#0"]'));
+    await suggested('#line [data-card="n:duke"]');
+    await findPracticeCard('n:duke');
     await suggested('#line [data-card="n:duke"]');
     await page.keyboard.press('/');
     await page.fill('#guideSearch', 'posted');
@@ -153,6 +170,7 @@ try {
     await page.getByRole('button', { name: 'Skip Action (S)' }).waitFor();
     assert.equal(await page.locator('#hand .card').count(), 5);
     await suggested('#controls .ghost');
+    assert.match(await page.innerText('#coachCue'), /Save a trick/);
     const mini = page.locator('.player-chip.you .mini').first();
     assert.equal(await mini.locator('.cname').isVisible(), true);
     assert.equal(await mini.locator('.cname').textContent(), 'Larry Ellison');
@@ -175,9 +193,15 @@ try {
     await page.getByRole('dialog', { name: 'Day 1 results' }).waitFor();
     await page.keyboard.press('Escape');
     await page.getByText('Practice complete.', { exact: false }).waitFor();
+    assert.equal(await page.locator('#coach .primary:focus').getAttribute('aria-describedby'), 'coachCue');
+    assert.doesNotMatch(await page.innerText('#srLive'), /Practice complete/);
+    assert.match(await page.innerText('#coachCue'), /10 points/);
+    assert.deepEqual(await page.locator('.practice-pile img').evaluateAll(imgs => imgs.map(i => i.alt)),
+      ['Larry Ellison', 'Mark Zuckerberg', 'Peter Thiel', 'Private Security']);
     assert.equal(await page.locator('.lesson-next').count(), 0);
     await click(page.getByRole('button', { name: 'Keep playing' }));
     assert.equal(await page.locator('#coach').isVisible(), false);
+    assert.equal(await page.locator('#coachCue').count(), 0);
     await click(page.locator('#homeBtn'));
     await click(page.locator('#leaveConfirm'));
     await click(page.locator('#tutorialBtn'));

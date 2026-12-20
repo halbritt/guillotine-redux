@@ -17,9 +17,11 @@ Private Security cards stay generic.
 [host your own game](deploy/README.md).
 
 - **Learn in 2 minutes** starts a six-figure practice day with a fixed hand.
-  Follow the cues to move Larry Ellison to the front, collect him, draw,
-  skip an Action and see a chained collection. Normal days start with twelve
-  figures. Help lets you replay the lesson.
+  Use **Find card** to bring the highlighted card into view without
+  choosing it. Follow the cues to move Larry Ellison to the front,
+  collect him and draw. Then skip an Action and collect two figures
+  at once. Normal days start with twelve figures. Replay the lesson
+  anytime from Help.
 - **Help** includes a searchable guide to all 50 tricks and 46 distinct
   figures. Open **Cards** or press **/** from the table to look up a name,
   title, category or effect. Filter for face-up tricks or the ones blocked

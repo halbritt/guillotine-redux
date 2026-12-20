@@ -1,20 +1,21 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220l';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220l';
-import { botStep } from '/shared/ai.js?v=20261220l';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220l';
+import { createTutorial } from '/shared/tutorial.js?v=20261220m';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220m';
+import { botStep } from '/shared/ai.js?v=20261220m';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220m';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220l';
-import { createTooltips } from './tooltips.js?v=20261220l';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220l';
-import { reviewMarkup } from './confirmation.js?v=20261220l';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220l';
-import { openGuide } from './guide.js?v=20261220l';
-import { eventText, handoffSummary, logPanel, renderLog } from './log.js?v=20261220l';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220l';
-import { createSeatBar, playerName } from './players.js?v=20261220l';
-import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220l';
-import { setupGallery } from './gallery.js?v=20261220l';
+import { createSounds, turnSounds } from './sounds.js?v=20261220m';
+import { createTooltips } from './tooltips.js?v=20261220m';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220m';
+import { reviewMarkup } from './confirmation.js?v=20261220m';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220m';
+import { openGuide } from './guide.js?v=20261220m';
+import { eventText, handoffSummary, logPanel, renderLog } from './log.js?v=20261220m';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220m';
+import { createSeatBar, playerName } from './players.js?v=20261220m';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220m';
+import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220m';
+import { setupGallery } from './gallery.js?v=20261220m';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -312,8 +313,8 @@ function onView(v, baseline = false) {
   if (events.length) {
     const recent = events.slice(-6);
     const news = recent.map((_, i) => eventText(v, i - recent.length));
-    const hint = $('#hint').textContent;
-    if (!recent.includes(hint)) news.push(hint);
+    const hint = $('#coachCue')?.innerText || $('#hint').textContent;
+    if (!$('#coach .practice-pile') && !recent.includes(hint)) news.push(hint);
     announce(news.join(' '));
   }
   const day = v.dayResults?.at(-1);
@@ -1090,7 +1091,7 @@ function showChoiceRow(box, title, instruction, options, pick) {
     const last = ahead === -1 ? cards.length : ahead;
     // Two clipped cards can straddle the viewport while a player swipes.
     const range = first === last ? first : `${Math.min(first, last)}–${Math.max(first, last)}`;
-    const count = `Choices ${range} of ${cards.length}`;
+    const count = `${first === last ? 'Choice' : 'Choices'} ${range} of ${cards.length}`;
     if (label.textContent !== count) label.textContent = count;
     prev.disabled = behind < 0;
     next.disabled = ahead < 0;
@@ -1363,13 +1364,16 @@ function openModal(html, label = 'Tribunal details', panel = 'standard') {
 }
 function closeModal() {
   if ($('#modal').hidden) return;
+  // The practice recap is ready only after the day results have been read.
+  const resume = $('#continueDay') && $('#coach .primary');
   $('#modal').hidden = true;
   driver?.scheduleBots?.();
   $('#modalBody').replaceChildren();
   $('#modalTitle').textContent = '';
   document.querySelector('main').inert = false;
   document.querySelector('header').inert = false;
-  if (decisionTarget() && !modalReturn?.el?.isConnected) focusElement(decisionTarget());
+  if (resume) focusElement(resume);
+  else if (decisionTarget() && !modalReturn?.el?.isConnected) focusElement(decisionTarget());
   else restoreFocus(modalReturn);
   modalReturn = null;
 }
@@ -1512,55 +1516,26 @@ function renderCoach(v) {
     old.removeAttribute('aria-describedby');
     old.querySelector('.next-label')?.remove();
   }
-  if (coach.hidden) return;
-  const count = v.players[0].pile.length;
-  let cue = '';
-  if (v.day > 1) {
-    cue = 'Practice complete. You moved, collected and drew. Security scores one point each for every Security card you hold. Highest score after Day 3 wins.';
+  if (coach.hidden) { coach.replaceChildren(); return; }
+  const step = lessonStep(v, sel, !!confirmation, botPace === 'manual');
+  if (step.complete) {
     const resume = btn('Keep playing', 'primary', () => {
       lessonDone = true;
       render();
       driver?.scheduleBots?.();
       focusElement($('#line .front'));
     });
-    coach.replaceChildren(cue, resume);
-    announce(cue);
-    return;
+    coach.innerHTML = practiceSummary(v.players[0]);
+    resume.setAttribute('aria-describedby', 'coachCue');
+    coach.append(resume);
+  } else {
+    coach.innerHTML = practiceCue(step);
+    if (step.target) guideTarget(coach, step.target, focusElement);
+    const exit = returnRoom || returnLocal ? 'End lesson' : 'Skip tutorial';
+    coach.append(btn(exit, 'ghost', skipLesson, { title: exit,
+      text: returnRoom || returnLocal ? 'Return to your previous game.' : 'Leave practice and start a solo game.' }));
+    announce($('#coachCue').innerText);
   }
-  else if (confirmation) cue += 'Check the result. Confirm or Cancel.';
-  else if (v.current !== 0) cue += botPace === 'manual'
-    ? 'Choose Next step to follow Citizen Bot’s turn.'
-    : 'Citizen Bot now takes its turn. See each draw and collection in the Log.';
-  else if (count === 0 && sel?.noble) cue += ' Choose distance 2, then Confirm to move Larry Ellison to the front.';
-  else if (count === 0 && sel) cue += ' Choose Larry Ellison in the line.';
-  else if (count === 0 && v.line[0]?.uid === 'n:duke') cue += ' Depose Larry Ellison for +3, then Confirm. The draw is automatic.';
-  else if (count === 0) cue = 'Practice day · 6 figures instead of 12. Avoid −1. Choose Posted Through It (2) in your hand.';
-  else if (count === 1) cue += v.phase === 'action'
-    ? 'Larry joined your pile. You drew a card. Choose Skip Action (S).'
-    : ' Choose Depose Mark Zuckerberg for +4, then Confirm.';
-  else if (v.phase === 'action') cue += ' Choose Skip Action (S) and keep your tricks for later.';
-  else cue += ' Depose Peter Thiel. His effect also collects the next Private Security card. Open your score to see how Private Security scores.';
-  const text = Object.assign(document.createElement('span'), { id: 'coachCue', textContent: cue.trim() });
-  const exit = returnRoom || returnLocal ? 'End lesson' : 'Skip tutorial';
-  coach.replaceChildren(text, btn(exit, 'ghost', skipLesson, { title: exit,
-    text: returnRoom || returnLocal ? 'Return to your previous game.' : 'Leave practice and start a solo game.' }));
-  announce(cue);
-  if (v.current !== 0) return;
-  let next;
-  if (confirmation) next = $('#confirmMove');
-  else if (v.phase === 'collect') next = $('#controls .primary');
-  else if (count) next = $('#controls .ghost');
-  else if (sel?.noble) next = [...$('#controls').children].find(b => b.textContent === '2');
-  else if (sel) next = $('#line [data-card="n:duke"]');
-  else next = $('#hand [data-card="a:posted#0"]');
-  if (!next) return;
-  next.classList.add('lesson-next');
-  next.setAttribute('aria-describedby', confirmation ? 'consequence coachCue' : 'coachCue');
-  const marker = document.createElement('span');
-  marker.className = 'next-label';
-  marker.setAttribute('aria-hidden', 'true');
-  marker.textContent = 'Next';
-  next.prepend(marker);
 }
 
 function skipLesson() {

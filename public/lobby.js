@@ -1,4 +1,4 @@
-import { chain, esc, glyph, icon } from './ui.js?v=20261220l';
+import { chain, esc, glyph, icon } from './ui.js?v=20261220m';
 
 const $ = selector => document.querySelector(selector);
 const copyMark = glyph('M9 8h12v13H9zM6 16H3V3h12v2');

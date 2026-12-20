@@ -43,6 +43,13 @@ async function playerNavigation(width, height) {
   await page.goto(url);
   await page.selectOption('#botCount', '4');
   await page.tap('#soloBtn');
+  for (const step of await page.locator('#turnSteps li').all()) {
+    assert.ok(await step.evaluate(el => {
+      const label = new Range();
+      label.selectNode(el.firstChild);
+      return label.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1;
+    }), 'the turn label should fit on one line');
+  }
   const nav = page.locator('#seatNav');
   const buttons = nav.locator('button');
   await nav.waitFor();

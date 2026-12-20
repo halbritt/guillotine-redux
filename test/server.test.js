@@ -48,7 +48,7 @@ test('browser entry and module graph are fresh even when legacy URLs are cached'
   assert.equal(seal.headers.get('content-type'), 'image/svg+xml');
   assert.equal(seal.headers.get('cache-control'), 'no-cache');
   assert.match(await seal.text(), /<svg/);
-  const assets = ['/', '/index.html', '/style.css', '/app.js', '/gallery.js', '/lobby.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/confirmation.js', '/sounds.js', '/tooltips.js', '/shared/cards.js', '/shared/ai.js',
+  const assets = ['/', '/index.html', '/style.css', '/app.js', '/gallery.js', '/lesson.js', '/lobby.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/confirmation.js', '/sounds.js', '/tooltips.js', '/shared/cards.js', '/shared/ai.js',
     '/shared/engine.js', '/shared/tutorial.js', '/shared/portraits.js'];
   for (const path of assets) {
     for (const query of ['', '?v=20261219b', version]) {
