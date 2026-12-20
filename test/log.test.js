@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { botStep } from '../shared/ai.js';
 import { createTutorial } from '../shared/tutorial.js';
 import { createGame, doCollect, endActionPhase, playAction, resolveChoice, viewFor } from '../shared/engine.js';
-import { eventText, handoffSummary, logEvents } from '../public/log.js';
+import { eventText, handoffSummary, logEvents, skippedMoves } from '../public/log.js';
 
 test('the log follows actual moves, escapes player names and keeps the points earned at collection', () => {
   const s = createTutorial('Ada <img> & Co.');
@@ -104,4 +104,18 @@ test('pass-and-play covers use the public front and three latest public events',
     assert.equal(handoffSummary(viewFor(s, seat)), summary);
   }
   assert.doesNotMatch(handoffSummary({ ...visible, line: [] }), /Front of the line/);
+});
+
+test('a skipped interval counts scored figures once and excludes earlier tricks', () => {
+  const notes = [
+    { id: 17, trick: 'algorithm' },
+    { id: 18, figure: 'clown' },
+    { id: 19, figure: 'clown', gain: -1 },
+    { id: 20, trick: 'rebrand' },
+    { id: 21, figure: 'duke', gain: 3 },
+  ];
+  const recap = skippedMoves(notes, 17);
+  assert.match(recap, /2 collected · 1 trick</);
+  assert.equal(recap.match(/<img/g).length, 2);
+  assert.equal(skippedMoves(notes, 19), '');
 });

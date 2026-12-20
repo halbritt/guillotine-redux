@@ -1,21 +1,22 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220m';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220m';
-import { botStep } from '/shared/ai.js?v=20261220m';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220m';
+import { createTutorial } from '/shared/tutorial.js?v=20261220n';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220n';
+import { botStep } from '/shared/ai.js?v=20261220n';
+import { actingSeat, advanceBots } from './pace.js?v=20261220n';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220n';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220m';
-import { createTooltips } from './tooltips.js?v=20261220m';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220m';
-import { reviewMarkup } from './confirmation.js?v=20261220m';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220m';
-import { openGuide } from './guide.js?v=20261220m';
-import { eventText, handoffSummary, logPanel, renderLog } from './log.js?v=20261220m';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220m';
-import { createSeatBar, playerName } from './players.js?v=20261220m';
-import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220m';
-import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220m';
-import { setupGallery } from './gallery.js?v=20261220m';
+import { createSounds, turnSounds } from './sounds.js?v=20261220n';
+import { createTooltips } from './tooltips.js?v=20261220n';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220n';
+import { reviewMarkup } from './confirmation.js?v=20261220n';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220n';
+import { openGuide } from './guide.js?v=20261220n';
+import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220n';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220n';
+import { createSeatBar, playerName } from './players.js?v=20261220n';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220n';
+import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220n';
+import { setupGallery } from './gallery.js?v=20261220n';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -122,12 +123,13 @@ function makeSoloDriver(name, botCount, { lesson = false, seats = [] } = {}) {
   for (let i = 0; i < botCount; i++) players.push({ id: 'bot' + i, name: botNames[i], type: 'bot' });
   const state = lesson ? createTutorial(name) : createGame({ players, seed: (Date.now() % 2147483647) >>> 0 });
   let revealed = null;
-  const activeSeat = () => state.pendingChoice?.player ?? state.current;
+  const activeSeat = () => actingSeat(state);
   let timer = null;
   const d = {
     you: 0,
     rematch: lesson ? null : () => makeSoloDriver(name, botCount, { seats }),
-    emit() {
+    emit(skipped) {
+      d.skippedAfter = skipped?.day === state.day ? skipped.id : null;
       const who = activeSeat();
       if (seats.length && state.phase !== 'gameover' && state.players[who].type === 'human' && revealed !== who) {
         revealed = null;
@@ -154,15 +156,19 @@ function makeSoloDriver(name, botCount, { lesson = false, seats = [] } = {}) {
       return driver === d && state.phase !== 'gameover' && state.players[activeSeat()].type === 'bot'
         && !(lesson && state.day > 1 && !lessonDone);
     },
-    advanceBot() {
+    advanceBot() { d.advance(false); },
+    skipWait: botCount > 1 && !lesson ? () => d.advance(true) : null,
+    advance(skip) {
       if (!d.botReady() || !$('#modal').hidden || document.hidden) return;
       clearTimeout(timer);
       const who = activeSeat();
+      const start = skip && state.logNotes.at(-1);
       try {
         if (lesson && state.day === 1) applyMove(state, who, { type: state.phase === 'action' ? 'pass' : 'collect' });
+        else if (skip) advanceBots(state);
         else botStep(state, who);
       } catch (e) { console.error(e); return; }
-      d.emit();
+      d.emit(start);
     },
     scheduleBots() {
       clearTimeout(timer);
@@ -738,7 +744,8 @@ function render() {
   // Prefer the last play or collection to the routine end-of-turn draw.
   const index = v.log.findLastIndex(m => !m.endsWith(' draws an Action card.'));
   const recent = eventText(v, index);
-  $('#log').innerHTML = recent ? `<li>${esc(recent)}</li>` : '';
+  const recap = myTurn() && driver.skippedAfter ? skippedMoves(v.logNotes, driver.skippedAfter) : '';
+  $('#log').innerHTML = recap || (recent ? `<li>${esc(recent)}</li>` : '');
   renderCoach(v);
   lineEl.scrollLeft = sameLine ? oldLineScroll : lineEl.scrollWidth;
   const hand = $('#hand');
@@ -1222,6 +1229,14 @@ function renderControls(v) {
     next.id = 'botNext';
     next.insertAdjacentHTML('afterbegin', icon('play'));
     box.append(next);
+    if (driver.skipWait) {
+      const skip = btn('Skip wait', 'ghost', driver.skipWait, {
+        title: 'Skip wait', text: 'Let the bots play until someone needs to act or the day ends. See each move in the Log.',
+      });
+      skip.id = 'botSkip';
+      skip.insertAdjacentHTML('afterbegin', glyph('M3 5l8 7-8 7zM12 5l8 7-8 7z'));
+      box.append(skip);
+    }
     return;
   }
   if (v.pendingChoice) return;
@@ -1338,6 +1353,7 @@ function renderHints(v) {
     } else {
       main = actionNote || `${current} · Action step`;
       extra = botPace === 'manual' ? 'Choose Next step to advance one decision.' : 'Use Next step to skip the wait.';
+      if (driver.skipWait) extra = 'Skip wait stops for a player or a new day.';
     }
   }
   $('#hint').textContent = main;

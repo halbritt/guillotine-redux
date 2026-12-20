@@ -1,8 +1,8 @@
 // The same public history is available to each seat. Use the annotations
 // from the move itself, even if the line or the value of a set has changed.
-import { ACTION_BY_ID, NOBLE_BY_ID } from '../shared/cards.js?v=20261220m';
+import { ACTION_BY_ID, NOBLE_BY_ID } from '../shared/cards.js?v=20261220n';
 import { portraits } from '../shared/portraits.js';
-import { esc, icon, signed, trickType } from './ui.js?v=20261220m';
+import { esc, icon, signed, trickType } from './ui.js?v=20261220n';
 
 export const logPanel = `<div class="guide-nav" id="logFilters" role="group" aria-label="Show events">
     <button type="button" data-filter="all" aria-pressed="true">All</button>
@@ -49,6 +49,18 @@ function entry(text, note, filter) {
   }
   const message = note.opening ? text.slice(`Day ${note.day}. `.length) : text;
   return `${icon(note.draw ? 'cards' : 'quill')}<span>${esc(message)}</span>`;
+}
+
+// Only use public events. Passing on the Mascot adds a second entry for
+// the same figure. Count it once, when a player finally scores it.
+export function skippedMoves(notes, after) {
+  const events = notes.filter(note => note.id > after);
+  const figures = events.filter(note => note.figure && Number.isInteger(note.gain));
+  const tricks = events.filter(note => note.trick).length;
+  if (figures.length < 2) return '';
+  const faces = figures.slice(-4).map(note => portrait(note.figure)).join('');
+  return `<li class="skip-recap"><span>${faces}</span>
+    ${figures.length} collected · ${tricks} trick${tricks === 1 ? '' : 's'}</li>`;
 }
 
 // A shared screen uses only the public front and the same events a

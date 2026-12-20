@@ -1403,6 +1403,9 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
 .side .nav-btn { font-size: .87rem; padding-inline: .35rem; color: var(--cream); flex: none; }
 .side .icon { width: 1.16rem; }
 .log { color: var(--quiet); font-size: .9rem; }
+.skip-recap { display: flex; align-items: center; gap: .55rem; color: var(--cream); font-weight: 650; }
+.skip-recap span { display: flex; padding-left: .58rem; }
+.skip-recap img { width: 1.85rem; height: auto; margin-left: -.58rem; border-radius: 50%; border: 1px solid var(--cream); }
 .modal-card[data-panel="log"] {
   display: flex; flex-direction: column; width: min(100%, 36rem);
   max-height: min(92dvh, 45rem); padding-bottom: 1rem;

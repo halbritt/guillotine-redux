@@ -1,10 +1,10 @@
 // Reference material uses only the printed deck. Looking up a card must
 // work before the first deal and must never reveal another player's hand.
-import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220m';
-import { scorePublicPile } from '../shared/engine.js?v=20261220m';
+import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220n';
+import { scorePublicPile } from '../shared/engine.js?v=20261220n';
 import { portraits } from '../shared/portraits.js';
-import { cast } from './gallery.js?v=20261220m';
-import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220m';
+import { cast } from './gallery.js?v=20261220n';
+import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220n';
 
 const security = NOBLES.filter(c => c.pts === 'guards');
 const normalize = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
@@ -106,7 +106,7 @@ const controls = `<p>Scroll sideways through the line and your hand. Tap the day
       ['H or ?', 'Open Help.'],
       ['/', 'Search cards.'],
       ['L', 'Open the Log.'],
-      ['Space', 'Advance a focused Next step button during a local bot turn.'],
+      ['Space', 'Activate the focused button. Next step advances one bot decision. Skip wait stops for a player or a new day.'],
       [',', 'Change card size, bot pace, sound, motion and tips.'],
       ['M', 'Mute or unmute sound effects.'],
     ].map(([key, text]) => `<div><dt><kbd>${key}</kbd></dt><dd>${text}</dd></div>`).join('')}

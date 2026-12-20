@@ -106,8 +106,11 @@ arrows help you reach the remaining cards without selecting one.
 
 Solo and pass-and-play bots pause when a dialog is open or the tab is
 hidden. **Local bot pace** lets you slow them down, speed them up or
-choose **Step by step** to advance each decision yourself. Use **Next
-step** to skip a wait at any pace. Online rooms keep their own timing.
+choose **Step by step** to advance each decision yourself. **Next step**
+advances one decision at any pace. With two or more bots, **Skip wait**
+plays through to a human choice or the end of the day. If several
+figures were collected, look for their portraits beside **Log**.
+Online rooms keep their own timing.
 
 ### Tips and sound
 

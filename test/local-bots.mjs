@@ -11,7 +11,7 @@ const url = 'http://127.0.0.1:' + server.address().port;
 const errors = [];
 let browser;
 
-async function table(width, pace, seed = 72) {
+async function table(width, pace, seed = 72, bots = 1) {
   const touch = width < 700;
   const page = await browser.newPage({
     viewport: { width, height: 844 }, hasTouch: touch, isMobile: touch,
@@ -27,7 +27,7 @@ async function table(width, pace, seed = 72) {
   assert.equal(await page.inputValue('#botPace'), 'normal');
   await page.selectOption('#botPace', pace);
   await click('#modalClose');
-  await page.selectOption('#botCount', '1');
+  await page.selectOption('#botCount', String(bots));
   await click('#soloBtn');
   await click('#controls .primary');
   await click('#confirmMove');
@@ -185,6 +185,86 @@ async function largeCards(width, height) {
   await page.close();
 }
 
+async function skipWait() {
+  // One click must give the same public account as stepping from the
+  // same deal. Activating the old control under a dialog does nothing.
+  let stepped;
+  for (const width of [1280, 390]) {
+    const { page, click } = await table(width, 'manual', 72, 4);
+    const controls = page.locator('#controls button');
+    assert.deepEqual(await controls.allTextContents(), ['Next step', 'Skip wait']);
+    const board = () => page.locator('#players, #line, #log').allTextContents();
+    const before = await board();
+    await click('#logBtn');
+    await page.evaluate(() => document.querySelector('#botSkip').click());
+    assert.deepEqual(await board(), before);
+    await click('#modalClose');
+    if (width === 1280) {
+      for (let i = 0; i < 10; i++) await click('#botNext');
+    } else await click('#botSkip');
+    assert.match(await page.innerText('#hint'), /Your turn/);
+    assert.equal(await page.locator('#botSkip').count(), 0);
+    await click('#logBtn');
+    const log = await page.locator('.proceedings li').allTextContents();
+    if (stepped) {
+      assert.deepEqual(log, stepped);
+      await click('#modalClose');
+      assert.match(await page.innerText('#log'), /4 collected · 4 tricks/);
+      assert.equal(await page.locator('#log img').count(), 4);
+      await click('#controls .ghost');
+      assert.equal(await page.locator('#log img').count(), 0);
+    } else stepped = log;
+    await page.close();
+  }
+
+  const reply = await table(390, 'quick', 3, 4);
+  await reply.click('#botSkip');
+  await reply.page.clock.fastForward(5000);
+  assert.match(await reply.page.innerText('#choice'), /Pass interrupt/);
+  assert.equal(await reply.page.locator('#choice button:focus').count(), 1);
+  assert.equal(await reply.page.locator('#botSkip').count(), 0);
+  await reply.page.close();
+
+  const nextDay = await table(1280, 'manual', 65, 4);
+  await nextDay.page.keyboard.press('Tab');
+  assert.equal(await nextDay.page.evaluate(() => document.activeElement.id), 'botSkip');
+  await nextDay.page.keyboard.press('Space');
+  assert.ok(await nextDay.page.isVisible('#continueDay'));
+  await nextDay.click('#continueDay');
+  assert.ok(await nextDay.page.isVisible('#botNext'));
+  await nextDay.page.close();
+}
+
+async function skipToSharedChoice() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  page.setDefaultTimeout(5500);
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date(3));
+  await page.goto(url);
+  await page.tap('#settingsBtn');
+  await page.selectOption('#botPace', 'manual');
+  await page.tap('#modalClose');
+  await page.fill('#nameInput', 'Ada');
+  await page.tap('#passMode');
+  await page.fill('#localNames', 'Bo');
+  await page.selectOption('#localBots', '3');
+  await page.tap('#localSetup [type=submit]');
+  for (const player of ['Ada', 'Bo']) {
+    assert.equal(await page.innerText('#seatName'), player);
+    await page.tap('#revealSeat');
+    await page.waitForTimeout(610); // The handoff blocks stray taps.
+    await page.tap('#controls .primary');
+    await page.tap('#confirmMove');
+  }
+  await page.tap('#botSkip');
+  assert.equal(await page.innerText('#seatName'), 'Ada');
+  assert.doesNotMatch(await page.innerText('#handoffSummary'), /Algorithm Update|interrupt/i);
+  assert.equal(await page.locator('#hand .card, #line .card, #choice button, #botSkip').count(), 0);
+  await page.tap('#revealSeat');
+  assert.match(await page.innerText('#choice'), /Pass interrupt/);
+  await page.close();
+}
+
 async function newDay() {
   const { page, click } = await table(1280, 'normal', 40);
   for (let step = 0; step < 30 && !await page.isVisible('#continueDay'); step++) {
@@ -213,6 +293,7 @@ try {
   console.log('Five-player scores, target navigation and canceled moves passed');
   for (const width of [1280, 390]) {
     const { page, click } = await table(width, 'manual');
+    assert.equal(await page.locator('#botSkip').count(), 0);
     const board = () => page.locator('#players, #line, #log').allTextContents();
     const before = await board();
     const fresh = page.locator('#hand .card:has(.fresh-tag)');
@@ -299,6 +380,9 @@ try {
     console.log(width, 'manual, single step, Help pause, resume and preference passed');
   }
 
+  await skipWait();
+  await skipToSharedChoice();
+  console.log('Several bots stop for the player, a private reply and a new day');
   await newDay();
   console.log('New day waits for the player before bot moves');
   for (const size of [[320, 568], [390, 844], [844, 390], [1440, 900]]) await largeCards(...size);
