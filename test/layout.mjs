@@ -1,0 +1,69 @@
+// Exercise the actual table in any locally installed Playwright engines.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from '../server/server.js';
+
+const playwright = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = process.argv.slice(2);
+const server = createServer().listen(0, '127.0.0.1');
+await once(server, 'listening');
+const url = 'http://127.0.0.1:' + server.address().port;
+
+async function check(engine) {
+  assert.ok(['chromium', 'firefox', 'webkit'].includes(engine), 'Unknown browser ' + engine);
+  const browser = await playwright[engine].launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 900 }, hasTouch: true, isMobile: engine !== 'firefox',
+    });
+    page.setDefaultTimeout(7500);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.clock.setFixedTime(new Date(72));
+    await page.goto(url);
+    await page.evaluate(() => document.fonts.ready);
+    await page.tap('#settingsBtn');
+    await page.tap('#largeCards');
+    await page.tap('#modalClose');
+    await page.tap('#tutorialBtn');
+
+    // WebKit and Firefox can reserve the smaller card width for a flex row,
+    // clipping the back figure even with plenty of space beside the decks.
+    const row = page.locator('#line');
+    assert.equal(await row.locator('.card').count(), 6);
+    assert.ok(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    assert.ok(await page.locator('[data-row="line"]').isHidden());
+
+    await page.reload();
+    await page.selectOption('#botCount', '1');
+    await page.tap('#soloBtn');
+    await page.tap('#hand [data-card="a:embargoed#0"]');
+    const resize = async width => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForFunction(w => innerWidth === w, width);
+      // Read after layout and the next resize observer delivery.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await row.evaluate(el => el.scrollWidth - el.clientWidth - el.scrollLeft <= 1));
+      assert.equal(await page.locator('#hand .selected').getAttribute('data-card'), 'a:embargoed#0');
+      assert.equal(await page.locator('#confirmMove').count(), 0);
+    };
+    await resize(320);
+    await page.tap('#seatNav button:last-child');
+    for (const width of [390, 320, 844, 320]) {
+      await resize(width);
+      const visible = await page.locator('.player-chip:visible').evaluateAll(els => els.map(el => el.dataset.seat));
+      assert.deepEqual(visible, width === 320 ? ['1'] : ['0', '1']);
+    }
+    assert.deepEqual(errors, []);
+    console.log(engine, browser.version(), 'larger cards, selected seat, targeting and rotation passed');
+  } finally {
+    await browser.close();
+  }
+}
+
+try {
+  for (const engine of engines.length ? engines : ['chromium']) await check(engine);
+} finally {
+  server.close();
+  server.closeAllConnections();
+}

@@ -96,7 +96,10 @@ export function createSeatBar(bar, nav) {
     start = null;
     if (Math.abs(dx) > 44 && Math.abs(dx) > 1.5 * Math.abs(dy)) show(selected - Math.sign(dx));
   }, { passive: true });
-  new ResizeObserver(layout).observe(bar);
+  // Switching to one seat changes the bar's height. Handle rotation
+  // immediately, but avoid resizing the bar inside its own observer.
+  window.addEventListener('resize', layout);
+  new ResizeObserver(() => requestAnimationFrame(layout)).observe(bar);
 
   function render(v, changed) {
     if (changed || selected >= v.players.length) selected = v.current;

@@ -1653,7 +1653,8 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
 /* Increase the type and the space it needs together. Horizontal navigation
    keeps the original order and the front at the same end of the row. */
 .large-cards .line .card, .large-cards .choice-bar .card:not(.action-card) {
-  --coin: 1.84rem; flex: 0 0 10rem; max-width: 10rem; padding: .4rem;
+  /* A max-content line needs the same width for measurement and layout. */
+  --coin: 1.84rem; flex: none; width: 10rem; max-width: none; padding: .4rem;
 }
 .large-cards :is(.line, .choice-bar) .crest .cat { font-size: .8rem; letter-spacing: .032em; }
 .large-cards :is(.line, .choice-bar) .glyph { width: 1.12rem; height: 1.12rem; }

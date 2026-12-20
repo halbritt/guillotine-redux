@@ -100,8 +100,16 @@ try {
     assert.equal(await page.locator('#hand .card').count(), 5);
     await key('i');
     await page.getByRole('dialog', { name: 'Data Broker Deal' }).waitFor();
+    assert.equal(await focus(), 'modalClose');
+    // Every control in the reader is reachable without leaving the dialog.
+    for (const selector of ['#inspectNav .prev', '#inspectNav .next', '#inspectList', '#locateCard']) {
+      await key('Tab');
+      assert.equal(await page.locator(selector + ':focus').count(), 1, selector);
+    }
     await key('Tab');
     assert.equal(await focus(), 'modalClose');
+    await key('Shift+Tab');
+    assert.equal(await focus(), 'locateCard');
     await cancel();
     assert.equal(await focus(), 'a:databroker#0');
     await key('ArrowRight');

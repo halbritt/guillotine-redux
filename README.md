@@ -186,12 +186,22 @@ checks use the local package by default.
 npm install --no-save --no-package-lock playwright
 npx playwright install chromium
 node test/menu.mjs
+node test/layout.mjs
 node test/browser-client.mjs
 node test/feedback.mjs
 node test/local-bots.mjs
 node test/online-browser.mjs
 node test/decisions.mjs
 node test/playthrough.mjs
+```
+
+The layout check covers larger cards, switching between players, and
+keeping a trick selected when the screen changes size. To run
+it in all three browser engines, install the additional browsers first.
+
+```sh
+npx playwright install firefox webkit
+node test/layout.mjs chromium firefox webkit
 ```
 
 To reuse an existing installation, set `PLAYWRIGHT_MODULE` to the absolute
