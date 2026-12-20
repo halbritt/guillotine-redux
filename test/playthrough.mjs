@@ -95,6 +95,14 @@ async function play(mixed, rematch) {
     assert.deepEqual(results, [[10, 33], [10, 33], [13, 19]]);
     assert.match(await page.locator('#modalBody').innerText(), /share the win/);
     assert.equal(await page.locator('#hand .card').count(), 0);
+    await page.setViewportSize({ width: 320, height: 568 });
+    assert.ok(await page.locator('.score-table th').evaluateAll(headers => headers.every(header => {
+      const range = document.createRange();
+      range.selectNodeContents(header);
+      return range.getClientRects().length === 1;
+    })), 'column labels should fit at 320px');
+    assert.ok(await page.locator('.modal-card').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.setViewportSize({ width, height: 844 });
   } else assert.equal(results.length, 2);
   await click('.winner button');
   await page.getByRole('dialog', { name: 'Score pile' }).waitFor();
