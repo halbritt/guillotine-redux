@@ -1690,6 +1690,58 @@ button.trick-row:hover, .trick-row[aria-current] { background: #ffedb2; }
   .hand .action-card { padding-block: .64rem; }
 }
 
+/* In a shallow window, keep the scores beside the portraits. */
+@media (min-width: 32rem) and (max-height: 500px) {
+  #screen-game {
+    display: grid; grid-template-columns: clamp(16rem, 32vw, 20rem) minmax(0, 1fr);
+    grid-template-rows: max-content max-content 1fr;
+    align-items: start;
+  }
+  .board { display: contents; }
+  #seatNav, .players-bar, .line-meta { grid-column: 1; }
+  #seatNav { grid-row: 1; }
+  .players-bar { grid-row: 2; min-width: 0; padding-inline: .5rem; }
+  .player-chip { padding: .25rem .53rem; }
+  .seat-info { font-size: .88rem; gap: .3rem; }
+  .counts { font-size: .8rem; }
+  .line-meta {
+    grid-row: 3; display: grid; grid-template-columns: 1fr auto; margin-top: 0;
+    padding: .22rem .55rem; gap: .2rem;
+    border-radius: 10px; border: var(--hairline); background: #0b2724;
+  }
+  #lineMeta { gap: .3rem; }
+  #lineMeta span { display: none; }
+  #lineMeta strong { font-size: 1rem; }
+  #lineIndex { justify-self: end; margin: 0; font-size: .82rem; }
+  .turn-steps { grid-row: 2; grid-column: 1/-1; font-size: .78rem; gap: .32rem; padding-bottom: 0; }
+  .turn-steps li { gap: .36rem; }
+  .turn-steps li::before { display: none; }
+  .turn-steps li:not(:last-child)::after { width: .7rem; }
+  .line-meta .row-tools { grid-row: 3; grid-column: 1; }
+  .front-label {
+    grid-row: 3; grid-column: 2; justify-self: end; min-width: 5.9rem;
+    font-size: .84rem; gap: .25rem; padding-inline: .45rem;
+  }
+  .front-label .icon { transform: rotate(-90deg); }
+  .queue { grid-column: 2; grid-row: 1/4; min-width: 0; }
+  .line { padding-block: .46rem .44rem; }
+  .line .card { flex: none; width: clamp(6.43rem, 27.5vh, 7.9rem); }
+  .line .crest { margin-bottom: .16rem; }
+  .line .cname { margin-block: .32rem .15rem; }
+  .line :is(.fx, .ctitle) { margin-bottom: .26rem; }
+  .choice-bar, .turn-bar, .hand-wrap, .side { grid-column: 1/-1; min-width: 0; }
+  .turn-bar {
+    flex-direction: row; align-items: center; padding: .32rem .58rem;
+    margin-block: .06rem; gap: .5rem;
+  }
+  .hint-bar { flex: 1 1 12rem; }
+  .hint { font-size: 1rem; }
+  .hint-sub { font-size: .81rem; margin-top: .15rem; }
+  .controls { gap: .45rem; }
+  #screen-game .controls .btn { min-height: 44px; font-size: .94rem; padding: .5rem .67rem; }
+  #screen-game .controls .btn.big { flex-basis: auto; }
+}
+
 /* Increase the type and the space it needs together. Horizontal navigation
    keeps the original order and the front at the same end of the row. */
 .large-cards .line .card, .large-cards .choice-bar .card:not(.action-card) {

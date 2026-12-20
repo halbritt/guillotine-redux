@@ -1,10 +1,10 @@
 // Reference material uses only the printed deck. Looking up a card must
 // work before the first deal and must never reveal another player's hand.
-import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220p';
-import { scorePublicPile } from '../shared/engine.js?v=20261220p';
+import { ACTIONS, CATEGORIES, NOBLES, NOBLE_BY_ID } from '../shared/cards.js?v=20261220q';
+import { scorePublicPile } from '../shared/engine.js?v=20261220q';
 import { portraits } from '../shared/portraits.js';
-import { cast } from './gallery.js?v=20261220p';
-import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220p';
+import { cast } from './gallery.js?v=20261220q';
+import { chain, esc, glyph, icon, signed, symbols, trickType } from './ui.js?v=20261220q';
 
 const security = NOBLES.filter(c => c.pts === 'guards');
 const normalize = s => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();

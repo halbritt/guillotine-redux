@@ -1,6 +1,6 @@
 // Every score stays visible. When five columns won't fit, each score
 // selects a full-width player panel without choosing a target or a card.
-import { icon } from './ui.js?v=20261220p';
+import { icon } from './ui.js?v=20261220q';
 
 export function playerName(p) {
   return p.type === 'bot' ? p.name.replace(/[ -]bot$/i, '') : p.name;
@@ -21,7 +21,7 @@ export function seatLabels(players, compact) {
   });
 }
 
-export function createSeatBar(bar, nav) {
+export function createSeatBar(bar, nav, onModeChange) {
   let selected = 0;
   let labels = [], short = [];
   function show(index) {
@@ -98,8 +98,13 @@ export function createSeatBar(bar, nav) {
   }, { passive: true });
   // Switching to one seat changes the bar's height. Handle rotation
   // immediately, but avoid resizing the bar inside its own observer.
-  window.addEventListener('resize', layout);
-  new ResizeObserver(() => requestAnimationFrame(layout)).observe(bar);
+  function resize() {
+    const wasHidden = nav.hidden;
+    layout();
+    if (nav.hidden !== wasHidden) onModeChange();
+  }
+  window.addEventListener('resize', resize);
+  new ResizeObserver(() => requestAnimationFrame(resize)).observe(bar);
 
   function render(v, changed) {
     if (changed || selected >= v.players.length) selected = v.current;

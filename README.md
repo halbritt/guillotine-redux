@@ -85,10 +85,11 @@ for each figure. The total includes changes to pairs, Security sets and
 other cards already in the pile. If a hidden draw could change the result,
 the preview shows the total up to that draw.
 
-On narrow screens, tap a score at the top or swipe across the player's
-name to see their pile. The triangle marks the current turn. A target
-marks a player with an available move. Switching players leaves your
-move open. Tap the round score to see that player's breakdown.
+On a phone in landscape, the scores and line controls sit beside the
+portraits. When scores appear in tabs, tap one or swipe across the
+player's name to see their pile. The triangle marks the current turn.
+A target marks a player with an available move. Switching players
+leaves your move open. Tap the round score for a breakdown.
 
 Open **Log** to catch up on the last 80 public events, newest first.
 Filter by **Tricks** to see how the line changed or **Collections** to
@@ -197,9 +198,10 @@ node test/decisions.mjs
 node test/playthrough.mjs
 ```
 
-The layout check covers larger cards, switching between players, and
-keeping a trick selected when the screen changes size. To run
-it in all three browser engines, install the additional browsers first.
+The layout check covers larger cards, switching between players,
+and rotating a phone while a trick is selected. It checks the
+instructions and the position of the next figure. To run it in all
+three browser engines, install the additional browsers first.
 
 ```sh
 npx playwright install firefox webkit

@@ -1,23 +1,23 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220p';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220p';
-import { botStep } from '/shared/ai.js?v=20261220p';
-import { actingSeat, advanceBots } from './pace.js?v=20261220p';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220p';
+import { createTutorial } from '/shared/tutorial.js?v=20261220q';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220q';
+import { botStep } from '/shared/ai.js?v=20261220q';
+import { actingSeat, advanceBots } from './pace.js?v=20261220q';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220q';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220p';
-import { createTooltips } from './tooltips.js?v=20261220p';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220p';
-import { reviewMarkup } from './confirmation.js?v=20261220p';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220p';
-import { openGuide } from './guide.js?v=20261220p';
-import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220p';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220p';
-import { createSeatBar, playerName } from './players.js?v=20261220p';
-import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220p';
-import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220p';
-import { createReader } from './reader.js?v=20261220p';
-import { setupGallery } from './gallery.js?v=20261220p';
+import { createSounds, turnSounds } from './sounds.js?v=20261220q';
+import { createTooltips } from './tooltips.js?v=20261220q';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220q';
+import { reviewMarkup } from './confirmation.js?v=20261220q';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220q';
+import { openGuide } from './guide.js?v=20261220q';
+import { eventText, handoffSummary, logPanel, renderLog, skippedMoves } from './log.js?v=20261220q';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, newTricks, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220q';
+import { createSeatBar, playerName } from './players.js?v=20261220q';
+import { inviteCode, joinNote, limitBots, renderLobby, roomCode, setupInvite, setupJoin } from './lobby.js?v=20261220q';
+import { guideTarget, lessonStep, practiceCue, practiceSummary } from './lesson.js?v=20261220q';
+import { createReader } from './reader.js?v=20261220q';
+import { setupGallery } from './gallery.js?v=20261220q';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -580,7 +580,9 @@ $('#frontBtn').onclick = () => {
 };
 
 let renderedVersion;
-const seats = createSeatBar($('#players'), $('#seatNav'));
+const seats = createSeatBar($('#players'), $('#seatNav'), () => {
+  if (view && !confirmation && NEED_PLAYER.includes(sel?.effect)) renderHints(view);
+});
 
 function render() {
   if (!view) return;

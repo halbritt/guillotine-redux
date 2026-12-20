@@ -38,14 +38,16 @@ async function check(engine) {
     await page.selectOption('#botCount', '1');
     await page.tap('#soloBtn');
     await page.tap('#hand [data-card="a:embargoed#0"]');
-    const resize = async width => {
-      await page.setViewportSize({ width, height: 844 });
-      await page.waitForFunction(w => innerWidth === w, width);
+    const resize = async (width, height = 844) => {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height]);
       // Read after layout and the next resize observer delivery.
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       assert.ok(await row.evaluate(el => el.scrollWidth - el.clientWidth - el.scrollLeft <= 1));
       assert.equal(await page.locator('#hand .selected').getAttribute('data-card'), 'a:embargoed#0');
       assert.equal(await page.locator('#confirmMove').count(), 0);
+      const tabs = await page.isVisible('#seatNav');
+      assert.match(await page.innerText('#hint'), tabs ? /marked score/ : /highlighted player/);
     };
     await resize(320);
     await page.tap('#quickHand');
@@ -60,6 +62,28 @@ async function check(engine) {
       const visible = await page.locator('.player-chip:visible').evaluateAll(els => els.map(el => el.dataset.seat));
       assert.deepEqual(visible, width === 320 ? ['1'] : ['0', '1']);
     }
+    // The line moves next to the scores on short landscape screens.
+    for (const [width, height] of [[568, 320], [844, 390], [844, 768], [844, 390]]) {
+      await resize(width, height);
+      const seats = await page.locator('#players').boundingBox();
+      const line = await row.boundingBox();
+      if (height < 500) {
+        assert.ok(seats.x + seats.width <= line.x + 1);
+        assert.ok(await page.isVisible('#seatNav button[aria-pressed="true"][data-show-seat="1"]'));
+      } else {
+        assert.ok(seats.y + seats.height <= line.y + 1);
+      }
+    }
+    // Return to the standard size and check the first view, before scrolling.
+    await page.tap('#settingsBtn');
+    await page.tap('#largeCards');
+    await page.tap('#modalClose');
+    await resize(568, 320);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    assert.ok(await row.locator('.front').evaluate(card => {
+      const rect = card.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth;
+    }));
     assert.deepEqual(errors, []);
     console.log(engine, browser.version(), 'larger cards, selected seat, targeting and rotation passed');
   } finally {
