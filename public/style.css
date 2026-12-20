@@ -1268,7 +1268,7 @@ kbd {
   .practice-pile img { width: 2.18rem; height: auto; }
 }
 #screen-game .lesson-next { outline: 3px solid #ffe082; outline-offset: 1px; }
-#screen-game .card.lesson-next { scroll-margin-block: 1rem; }
+#screen-game .card.lesson-next { scroll-margin-block: clamp(0px, 50dvh - 10rem, 1rem); }
 #coach:not([hidden]) ~ .controls .primary:not(.lesson-next) {
   background: #203b34; border-color: #f7ebcd80; color: var(--cream); box-shadow: none;
 }
