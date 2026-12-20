@@ -311,6 +311,17 @@ try {
     assert.deepEqual(await board(), before, 'manual waits indefinitely');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'botNext');
     if (width === 390) {
+      // A rapid wide/narrow pair can reset both scroll offsets to zero
+      // and deliver just one resize, at the original viewport width.
+      const pinned = await page.evaluate(() => {
+        const line = document.querySelector('#line');
+        const hand = document.querySelector('#hand');
+        line.scrollLeft = hand.scrollLeft = 0;
+        window.dispatchEvent(new Event('resize'));
+        return line.scrollWidth - line.clientWidth - line.scrollLeft <= 1;
+      });
+      assert.ok(await wholeCard(), 'a combined resize keeps the new trick visible');
+      assert.ok(pinned, 'a combined resize keeps the front visible');
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.clock.runFor(60);
       await page.setViewportSize({ width, height: 844 });

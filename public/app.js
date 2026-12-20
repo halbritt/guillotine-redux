@@ -451,6 +451,8 @@ function focusElement(el, scroll = true) {
   if (!scroll) return;
   el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
   if (el.closest('#line')) rememberLinePosition();
+  const hand = el.closest('#hand');
+  if (hand) trackDraw(hand);
 }
 
 function decisionTarget() {
@@ -522,6 +524,17 @@ function drawnCard(hand) {
   if (pinnedDraw) return [...hand.children].find(card => card.dataset.card === pinnedDraw);
 }
 
+// Keep a new trick visible on resize. A player who scrolls or jumps
+// away from it keeps their place through the other turns.
+function trackDraw(row, resized = false) {
+  const draw = drawnCard(row);
+  if (!draw) return;
+  if (resized) revealInRow(row, draw);
+  const box = row.getBoundingClientRect();
+  const card = draw.getBoundingClientRect();
+  if (card.left < box.left - 1 || card.right > box.right + 1) pinnedDraw = undefined;
+}
+
 // The line runs from back to front. Keep the front in view on resize
 // unless the player has deliberately browsed toward the back.
 const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => {
@@ -529,20 +542,13 @@ const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => 
   const [back, forward] = controls.children;
   const line = row.id === 'line';
   let lastMax;
-  function update() {
+  function update(event) {
     const max = row.scrollWidth - row.clientWidth;
-    // A queued scroll event can arrive after a resize but before the
-    // observer. Preserve a pinned front in either callback.
-    if (line && max !== lastMax && !$('#frontBtn').classList.contains('away')) showFront();
-    // Keep a newly dealt trick readable through rotation. A player who
-    // swipes away gets to keep their place through the other turns.
-    const draw = !line && drawnCard(row);
-    if (draw) {
-      if (max !== lastMax) revealInRow(row, draw);
-      const box = row.getBoundingClientRect();
-      const card = draw.getBoundingClientRect();
-      if (card.left < box.left - 1 || card.right > box.right + 1) pinnedDraw = undefined;
-    }
+    // A scroll event can precede the observer. Two quick resizes can
+    // also reset scrolling but report only the original dimensions.
+    const resized = event?.type === 'resize' || max !== lastMax;
+    if (line && resized && !$('#frontBtn').classList.contains('away')) showFront();
+    if (!line) trackDraw(row, resized);
     lastMax = max;
     controls.hidden = max <= 1;
     back.disabled = row.scrollLeft <= 1;
@@ -556,6 +562,7 @@ const updateRows = [...document.querySelectorAll('.row-tools')].map(controls => 
       const count = Math.max(1, Math.floor(row.clientWidth / stride) - 1);
       row.scrollBy({ left: Number(button.dataset.direction) * count * stride });
       if (line) rememberLinePosition();
+      else trackDraw(row);
     };
   }
   row.addEventListener('scroll', update);
