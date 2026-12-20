@@ -247,7 +247,7 @@ async function scoring() {
   const p = await table(1280);
   const click = selector => p.locator(selector).first().click();
   const key = k => p.keyboard.press(k);
-  const confirmText = async pattern => assert.match(await p.locator('#consequence').innerText(), pattern);
+  const confirmText = async pattern => assert.match((await p.locator('#consequence').innerText()).replace(/\s+/g, ' '), pattern);
   async function reveal() {
     await click('#revealSeat');
     await p.waitForTimeout(620);
@@ -311,6 +311,7 @@ async function scoring() {
       : /Larry Page.*Ada · 2 → 8 \(\+6\)/s);
     if (security) await shot(p, 'feedback-set');
     await click('#controls .primary');
+    await confirmText(security ? /Security set · 2 × 2 = 4 points/ : /Pair complete.*4 each/);
     await confirmText(security ? /Ada goes from 1 to 4 \(\+3\)/ : /Ada goes from 2 to 8 \(\+6\)/);
   }
   await p.close();

@@ -1,6 +1,6 @@
 // Every score stays visible. When five columns won't fit, each score
 // selects a full-width player panel without choosing a target or a card.
-import { icon } from './ui.js?v=20261220g';
+import { icon } from './ui.js?v=20261220h';
 
 export function playerName(p) {
   return p.type === 'bot' ? p.name.replace(/[ -]bot$/i, '') : p.name;

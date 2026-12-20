@@ -1,18 +1,19 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220g';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220g';
-import { botStep } from '/shared/ai.js?v=20261220g';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220g';
+import { createTutorial } from '/shared/tutorial.js?v=20261220h';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220h';
+import { botStep } from '/shared/ai.js?v=20261220h';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220h';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220g';
-import { createTooltips } from './tooltips.js?v=20261220g';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220g';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220g';
-import { openGuide } from './guide.js?v=20261220g';
-import { eventText, logPanel, renderLog } from './log.js?v=20261220g';
-import { figureLegal, handFor, handPanel, NEED_NOBLE, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220g';
-import { createSeatBar, playerName } from './players.js?v=20261220g';
-import { setupGallery } from './gallery.js?v=20261220g';
+import { createSounds, turnSounds } from './sounds.js?v=20261220h';
+import { createTooltips } from './tooltips.js?v=20261220h';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220h';
+import { reviewMarkup } from './confirmation.js?v=20261220h';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220h';
+import { openGuide } from './guide.js?v=20261220h';
+import { eventText, logPanel, renderLog } from './log.js?v=20261220h';
+import { figureLegal, handFor, handPanel, NEED_NOBLE, playerLegal, renderHandList, spyMoves } from './hand.js?v=20261220h';
+import { createSeatBar, playerName } from './players.js?v=20261220h';
+import { setupGallery } from './gallery.js?v=20261220h';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -592,7 +593,7 @@ function render() {
       tips.bind(rb, { title: 'Replace ' + p.name, text: 'Give this seat to a bot. The player cannot rejoin after you confirm.' });
       rb.addEventListener('click', async (e) => {
         e.stopPropagation();
-        confirmMove(`Replace ${p.name} with a bot? They will lose this seat permanently.`, async () => {
+        confirmMove({ question: `Replace ${p.name} with a bot?`, detail: 'They will lose this seat permanently.' }, async () => {
           try { await driver.replaceSeat(i); } catch (err) { fail(err.message); }
         });
       });
@@ -646,7 +647,10 @@ function render() {
       chip.prepend(btn(label, 'targetable target-player', () => {
         if (transfer) {
           const owner = v.players[v.you];
-          choose({ player: i }, `Give The Laid-Off Mascot to ${p.name}? ${scoreChange(p, { pile })} ${owner.name} stays at ${owner.score}.`);
+          choose({ player: i }, `Give The Laid-Off Mascot to ${p.name}?`, {
+            figure: { uid: 'n:clown', color: 'grey' },
+            detail: `${scoreChange(p, { pile })} ${owner.name} stays at ${owner.score}.`,
+          });
         } else playSel({ player: i });
       }, () => ({
         title: label,
@@ -766,7 +770,7 @@ function renderHand(v) {
       selected: sel?.uid === c.uid,
       block, muted: !!hold,
       onClick: el => {
-        if (discarding) { choose({ card: c.uid }, `Discard ${c.name} from your hand?`); return; }
+        if (discarding) { choose({ card: c.uid }, `Discard ${c.name} from your hand?`, { card: c }); return; }
         if (v.phase === 'gameover') { inspect(c, el); return; }
         if (block) { fail(block.reason); return; }
         if (sel?.uid === c.uid) { cancelSelection(); return; }
@@ -901,38 +905,22 @@ function scoreChange(player, change) {
   return `${player.name} goes from ${player.score} to ${total} (${signed(total - player.score)}).`;
 }
 
-function describeCollection(v, recipient = v.current) {
-  const player = v.players[recipient];
-  const { cards, total, gain, hiddenDraw } = previewCollection(v, recipient);
-  if (!cards.length) return 'End the turn without taking a figure.';
-  const numb = player.faceups.some(c => c.effect === 'indifferent');
-  const details = cards.map(c => {
-    if (c.redirect) return `${c.name} is grey. ${player.name} must pass it to a rival, whose pile determines its value.`;
-    let effect = '';
-    const def = NOBLE_BY_ID[c.uid.slice(2)];
-    if (def.effect === 'discardAction' && player.handCount) effect = ' Discard an Action card.';
-    if (def.effect === 'drawAction') effect = ' Draw another Action card.';
-    if (def.effect === 'endDay') effect = ' End the day now. No further figures are collected.';
-    if (def.effect === 'collectNext') effect = ' Also take the next figure if present.';
-    if (def.pts === 'guards') effect = ' All Security values update.';
-    if (c.color === 'grey' && numb) effect += ' Numb Public applies.';
-    if (c.color === 'purple' && player.faceups.some(f => f.effect === 'foreign')) effect += ' Offshore Support draws a card.';
-    return `${c.name} (${c.color === 'grey' ? 'grey, ' : ''}${signed(c.gain)}).${effect}`;
-  });
-  details.push(`${player.name} goes from ${player.score} to ${total} (${signed(gain)}).`);
-  if (hiddenDraw) details.push('Also take the hidden top figure. Its value and effects are unknown.');
-  return details.join(' ');
-}
-
-function confirmMove(description, commit) {
+function confirmMove(review, commit) {
   if (confirmation || moving) return;
   tips.clear();
   const from = markFocus();
   clearToast();
-  confirmation = { description, commit, from };
+  const panel = document.createElement('div');
+  panel.id = 'consequence';
+  panel.innerHTML = reviewMarkup(review);
+  confirmation = { panel, commit, from };
   renderControls(view);
   renderCoach(view);
   showFront();
+  const controls = $('#controls');
+  if (controls.offsetHeight <= window.innerHeight) {
+    controls.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }
   focusElement($('#confirmMove'));
 }
 
@@ -948,18 +936,22 @@ function playSel(payload) {
   const target = view.players[payload.player];
   const line = actionLine();
   const noble = line.find(c => c.uid === payload.noble);
+  const review = { question: `Play ${card.name}?`, card };
   let consequence = card.text;
   const block = lessonMoveBlock(payload.dist);
   if (block) { fail(block); return; }
   if (card.effect === 'afterYou') {
-    consequence = `Hand the front to ${target.name}. ${describeCollection(view, payload.player)}`;
+    consequence = `Hand the front to ${target.name}.`;
+    review.collection = { view, recipient: payload.player };
   } else if (card.effect === 'collectExtra') {
-    consequence = `Take an extra figure when you depose. Current forecast — ${describeCollection({ ...view, line, extraCollects: view.extraCollects + 1 })}`;
+    consequence = 'Take an extra figure when you depose. These are the current front figures.';
+    review.collection = { view: { ...view, line, extraCollects: view.extraCollects + 1 } };
   } else if (card.effect === 'swapHands') {
     consequence = `Swap your ${me.handCount - 1} remaining cards for ${target.name}’s ${target.handCount} cards.`;
   } else if (card.effect === 'clerical') {
     const mine = me.pile.find(c => c.uid === payload.mine);
     const theirs = target.pile.find(c => c.uid === payload.theirs);
+    review.figure = theirs;
     consequence = `Trade ${mine.name} for ${target.name}’s ${theirs.name}. ` +
       scoreChange(me, { pile: me.pile.map(c => c === mine ? theirs : c) }) + ' ' +
       scoreChange(target, { pile: target.pile.map(c => c === theirs ? mine : c) });
@@ -971,6 +963,7 @@ function playSel(payload) {
     consequence = `Take ${view.actionDiscard.find(c => c.uid === payload.card).name} from the discard pile.`;
   } else if (card.effect === 'missed') {
     const last = target.pile.find(c => c.uid === target.lastCollected);
+    review.figure = last;
     consequence = `Return ${target.name}’s ${last.name} to the back. ` +
       scoreChange(target, { pile: target.pile.filter(c => c !== last) });
   } else if (card.persistent) {
@@ -978,26 +971,36 @@ function playSel(payload) {
     consequence = `Leave ${card.name} with ${player.name}. ${card.text} ` +
       scoreChange(player, { faceups: [...player.faceups, card] });
   } else if (payload.order) {
-    consequence = 'New order from the front — ' + payload.order.map(id => line.find(c => c.uid === id).name).join(', ') + '.';
+    review.order = payload.order.map(id => line.find(c => c.uid === id));
+    consequence = 'New order from the front — ' + review.order.map(c => c.name).join(', ') + '.';
   } else if (noble) {
+    review.figure = noble;
     if (payload.dist || card.effect === 'toFront') {
       const { from, to, next } = movedLine(card, noble, payload.dist);
-      consequence = `Move ${noble.name} from position ${from + 1} to ${to + 1}. ${next[0].name} will be at the front.`;
+      consequence = to === 0 ? `Move ${noble.name} from position ${from + 1} to the front.`
+        : `Move ${noble.name} from position ${from + 1} to ${to + 1}. ${next[0].name} will be at the front.`;
       if (card.uid.startsWith('a:redcarpet#')) consequence += ' You get another Action.';
     } else consequence = `Discard ${noble.name} from the line.` +
       (card.effect === 'replaceNoble' ? ' Replace this figure with a hidden card from the deck.' : '');
   } else if (target) {
-    consequence = `Target ${target.name}. ${card.text}`;
-  } else if (card.effect === 'frontToBack') consequence = `Move ${line[0].name} to the back. ${line[1].name} moves to the front.`;
-  else if (card.effect === 'reverseLine') consequence = `Reverse the line. ${line.at(-1).name} moves to the front.`;
-  else if (card.effect === 'peekAdd') consequence = 'Look at up to three arrivals. Keep one in line and discard the others.';
+    if (card.effect === 'rush') consequence = `${target.name} skips their next Action step.`;
+    else if (card.effect === 'missingHeads') consequence = `${target.name} loses a random figure from their pile.`;
+    else consequence = `Target ${target.name}. ${card.text}`;
+  } else if (card.effect === 'frontToBack') {
+    review.figure = line[1];
+    consequence = `Move ${line[0].name} to the back. ${line[1].name} moves to the front.`;
+  } else if (card.effect === 'reverseLine') {
+    review.figure = line.at(-1);
+    consequence = `Reverse the line. ${line.at(-1).name} moves to the front.`;
+  } else if (card.effect === 'peekAdd') consequence = 'Look at up to three arrivals. Keep one in line and discard the others.';
   if (spyMoves(view)) consequence = 'Erik Prince slips to the back first. ' + consequence;
-  confirmMove(`Play ${card.name}? ${consequence}`, () => takeMove({ type: 'play', cardUid: uid, payload }));
+  review.detail = consequence;
+  confirmMove(review, () => takeMove({ type: 'play', cardUid: uid, payload }));
 }
 
-function choose(payload, description) {
+function choose(payload, question, extra = {}) {
   if (confirmation) return;
-  confirmMove(description, () => takeMove({ type: 'choice', payload }));
+  confirmMove({ question, ...extra }, () => takeMove({ type: 'choice', payload }));
 }
 
 // Only a choice owner receives options. Keep paging controls inside that
@@ -1065,13 +1068,13 @@ function renderChoice(v) {
     box.innerHTML = '<p><strong>Fashionably Late IPO</strong> · Choose one arrival for the back. Values show what you would score now. The others are discarded.</p>';
     const row = document.createElement('div');
     row.className = 'pile-row';
-    for (const o of c.options || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ noble: o.uid }, `Add ${o.name} to the back and discard the other arrivals?`) }));
+    for (const o of c.options || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ noble: o.uid }, `Add ${o.name} to the back and discard the other arrivals?`, { figure: o }) }));
     showChoiceRow(box, row);
   } else if (c.type === 'peekDiscard') {
     box.innerHTML = `<p><strong>Their hand, exposed</strong> · Choose ${c.remaining} card${c.remaining > 1 ? 's' : ''} to remove from ${esc(v.players[c.target].name)}.</p>`;
     const row = document.createElement('div');
     row.className = 'pile-row';
-    for (const o of c.cards || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ card: o.uid }, `Remove ${o.name} from ${v.players[c.target].name}’s hand?`) }));
+    for (const o of c.cards || []) row.append(cardEl(o, { targetable: true, onClick: () => choose({ card: o.uid }, `Remove ${o.name} from ${v.players[c.target].name}’s hand?`, { card: o }) }));
     showChoiceRow(box, row);
   }
 }
@@ -1114,7 +1117,7 @@ function offerCollect() {
   const front = view.line[0];
   const skip = view.phase === 'action' ? 'Skip the Action step and depose?' : 'Depose now?';
   const question = front && !view.skipCollect ? skip : 'End your turn?';
-  confirmMove(`${question} ${describeCollection(view)} Draw automatically afterward.`, () => takeMove({ type: 'collect' }));
+  confirmMove({ question, collection: { view, draw: true } }, () => takeMove({ type: 'collect' }));
 }
 
 function renderControls(v) {
@@ -1123,7 +1126,7 @@ function renderControls(v) {
   for (const el of document.querySelectorAll('.row-tools, #frontBtn, #lineIndex, #handIndex')) el.inert = !!confirmation;
   box.innerHTML = '';
   if (confirmation) {
-    box.append(Object.assign(document.createElement('p'), { id: 'consequence', textContent: confirmation.description }));
+    box.append(confirmation.panel);
     const confirm = btn('Confirm', 'primary', () => {
       if (guardedInput() || !confirmation) return;
       const { commit } = confirmation;
@@ -1136,7 +1139,7 @@ function renderControls(v) {
     confirm.setAttribute('aria-describedby', 'consequence');
     // Focus lands here automatically. Keep the full consequence visible
     // and let a deliberate touch hold repeat it without committing.
-    tips.bind(confirm, { title: 'Confirm move', text: confirmation.description,
+    tips.bind(confirm, { title: 'Confirm move', text: confirmation.panel.textContent.replace(/\s+/g, ' ').trim(),
       detail: 'Tap Confirm to commit, or Cancel to go back.' }, { holdOnly: true });
     box.append(confirm, btn('Cancel (Esc)', 'ghost', cancelSelection,
       { title: 'Cancel', text: 'Review a different choice without committing this move.', detail: 'Esc · Cancel' }));

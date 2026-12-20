@@ -70,7 +70,7 @@ try {
     await page.locator('#showcase .portrait').first().waitFor();
     const version = new URL(await page.locator('script[type=module]').getAttribute('src'), url).search;
     assert.match(version, /^\?v=[a-z0-9-]+$/);
-    const expected = ['/app.js', '/style.css', '/gallery.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
+    const expected = ['/app.js', '/style.css', '/gallery.js', '/ui.js', '/scores.js', '/guide.js', '/log.js', '/players.js', '/hand.js', '/confirmation.js', '/sounds.js', '/tooltips.js', '/shared/ai.js', '/shared/engine.js',
       '/shared/cards.js', '/shared/tutorial.js'].map(path => path + version);
     expected.push('/shared/portraits.js');
     assert.deepEqual(modules.sort(), expected.sort(), 'all transitive imports must bypass legacy browser caches');
@@ -135,6 +135,9 @@ try {
     assert.equal(await page.locator('#confirmMove').count(), 0);
     await click(page.getByRole('button', { name: '2', exact: true }));
     await suggested('#confirmMove');
+    assert.equal(await page.locator('.review-lead img').getAttribute('src'),
+      await page.locator('#line [data-card="n:duke"] img').getAttribute('src'));
+    assert.match(await page.locator('.review-detail').textContent(), /Larry Ellison from position 3 to the front/);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'confirmMove');
     await page.keyboard.press('1');
     assert.match(await page.locator('#controls').textContent(), /Posted Through It/);
@@ -161,6 +164,13 @@ try {
     await click(page.getByRole('button', { name: 'Skip Action (S)' }));
     await click(page.locator('#controls button', { hasText: 'Depose' }));
     assert.match(await page.locator('#consequence').textContent(), /Peter Thiel.*Private Security.*\+3/);
+    assert.deepEqual(await page.locator('.review-points').allTextContents(), ['+2', '+1']);
+    assert.equal(await page.locator('.review-card img').count(), 2);
+    assert.match(await page.locator('.review-score').innerText(), /7 to 10 \(\+3\)/);
+    assert.equal(await page.locator('#controls').evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.top >= -1 && r.bottom <= innerHeight + 1;
+    }), true, 'the entire forecast and both choices are within reach');
     await click(page.locator('#confirmMove'));
     await page.getByRole('dialog', { name: 'Day 1 results' }).waitFor();
     await page.keyboard.press('Escape');
@@ -282,6 +292,9 @@ try {
     const review = interrupt.getByRole('button', { name: 'Review order' });
     await click(review);
     assert.match(await interrupt.locator('#consequence').textContent(), /Joe Arpaio, Private Security/);
+    assert.deepEqual(await interrupt.locator('.review-order b').allTextContents(), ['Front', '2', '3', '4']);
+    const order = await interrupt.locator('.review-order img').evaluateAll(imgs => imgs.map(i => i.x));
+    assert.ok(order.every((x, i) => !i || x < order[i - 1]), 'the front stays on the right');
     await interrupt.keyboard.press('Escape');
     await interrupt.keyboard.press('Escape');
     assert.equal(await frontId(), 'n:guard');

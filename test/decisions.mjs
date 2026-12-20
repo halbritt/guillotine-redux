@@ -195,6 +195,8 @@ try {
     await key('4');
     await key('Enter');
     await consequence(/Hand the front to .*Peter Thiel.*Private Security.*\+3/);
+    assert.equal(await page.locator('.review-after').count(), 0);
+    assert.deepEqual(await page.locator('.review-card strong').allTextContents(), ['Peter Thiel', 'Private Security']);
     await cancel();
     await cancel();
     assert.equal(await loc('#line .front').getAttribute('data-card'), 'n:fast');
@@ -235,6 +237,8 @@ try {
     await cancel();
     await key('Enter');
     await consequence(/discard the other arrivals/);
+    assert.equal(await loc('.review-lead img').getAttribute('src'),
+      await loc('#choice .portrait').getAttribute('src'));
     await cancel();
     assert.equal(await page.locator('#choice .portrait').count(), 3);
     await key('Enter');

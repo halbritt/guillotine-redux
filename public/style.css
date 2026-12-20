@@ -972,9 +972,73 @@ kbd {
 }
 #screen-game .btn.primary:hover, .btn.target-player:hover { background-color: #ffdf88; }
 #screen-game .btn.big { min-height: 50px; font-size: 1.05rem; }
-#consequence { flex: 1 1 22rem; line-height: 1.38; font-size: 1rem; font-weight: 600; }
+#consequence { flex: 1 1 22rem; min-width: 0; line-height: 1.34; font-size: .96rem; font-weight: 550; }
 .controls:has(#consequence) { width: 100%; }
 .turn-bar:has(#consequence) { border-color: var(--gold); }
+.review-lead, .review-card { display: flex; align-items: center; gap: .8rem; }
+.review-lead { flex-wrap: wrap; }
+.review-lead > span:first-of-type { flex: 1 1 11rem; }
+.review-question {
+  text-wrap: balance; display: flex; align-items: center; gap: .5rem; color: var(--gold);
+  font: 720 clamp(1.06rem,1.25vw,1.22rem)/1.22 var(--serif);
+}
+.review-lead img, .review-card img, .review-card.hidden-draw > .icon {
+  flex: none; width: 3rem; height: 3rem; border-radius: .44rem; background: var(--sheet); border: 1px solid var(--gold);
+}
+.review-lead img { width: 3.65rem; height: 3.65rem; }
+.review-detail { display: block; margin-top: .24rem; }
+.review-order { display: flex; gap: .42rem; align-items: center; flex-direction: row-reverse; }
+.review-order > span { display: grid; gap: .15rem; justify-items: center; font-size: .81rem; }
+.review-order img { width: 2.78rem; height: 2.78rem; border-color: var(--quiet); }
+.review-order > span:first-child { color: var(--gold); }
+.review-order > span:first-child img { border: 2px solid var(--gold); }
+.review-figures, .review-result { display: grid; gap: .44rem; margin-top: .54rem; }
+.review-item { min-width: 0; }
+.review-result { gap: .19rem; }
+.review-card {
+  border-radius: .56rem; padding: .27rem .56rem .27rem .27rem;
+  color: var(--ink); background: var(--sheet);
+}
+.review-card img { border-color: var(--cat); }
+.review-item strong { font: 780 1.05rem/1.2 var(--serif); }
+.review-item > span { display: block; font-size: .88rem; margin-top: .13rem; color: var(--muted); }
+.review-points {
+  flex: none; margin-left: auto; min-width: 2.68rem; padding: .32rem .4rem;
+  background: #d8ead7; color: #164336; border-radius: .4rem; text-align: center;
+  font: 780 1.1rem/1.12 var(--serif); font-variant-numeric: tabular-nums;
+}
+.review-points.loss { color: #862819; background: #f5d8ce; }
+.review-card.hidden-draw { color: var(--cream); background: none; border: 1px dashed var(--gold); }
+.review-card.hidden-draw > .icon { color: var(--gold); padding: .53rem; background: var(--green); }
+.review-score { font-weight: 760; text-wrap: balance; }
+.review-after { display: inline-flex; align-items: center; gap: .34rem; color: var(--quiet); font-size: .9rem; vertical-align: middle; }
+.review-after .icon { width: 1.02rem; height: 1.02rem; }
+@media (min-width: 761px) {
+  #consequence:has(.review-figures) {
+    display: grid; grid-template-columns: 1.3fr 1fr; align-items: center; gap: .64rem 1rem;
+  }
+  #consequence:has(.review-figures) .review-lead { grid-column: 1/-1; }
+  .review-figures, .review-result { margin: 0; }
+}
+@media (min-width: 1120px) {
+  #consequence:has(.review-figures) { grid-template-columns: 1fr 1.65fr 1.08fr; }
+  #consequence:has(.review-figures) .review-lead { grid-column: auto; }
+}
+@media (max-width: 760px) {
+  #coach:not([hidden]) ~ .controls:has(#consequence) { row-gap: 1.04rem; }
+  .review-lead, .review-card { gap: .58rem; }
+  .review-question { font-size: 1.04rem; }
+  .review-item strong { font-size: 1rem; }
+  .review-item > span { font-size: .85rem; }
+  .review-after { display: flex; margin-top: .2rem; font-size: .85rem; }
+  .review-order { flex-basis: 100%; justify-content: center; }
+}
+@media (max-width: 360px) {
+  .review-card img, .review-card.hidden-draw > .icon { width: 2.35rem; height: 2.35rem; }
+  .review-lead, .review-card { gap: .44rem; }
+  .review-card { padding-right: .27rem; }
+  .review-points { font-size: 1rem; min-width: 2.1rem; }
+}
 .choice-bar { justify-content: start; line-height: 1.32; border-color: var(--gold); }
 .choice-bar p { flex: 1 1 18rem; }
 .choice-bar .pile-row { width: 100%; }

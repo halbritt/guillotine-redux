@@ -66,6 +66,11 @@ blocked card explains why. Use **Playable** to narrow the list, then
 choose a trick to review on the table. You still confirm each move.
 If you must discard a card, choose it here or directly from your hand.
 
+Before you confirm a collection, check the portraits and the score change
+for each figure. The total includes changes to pairs, Security sets and
+other cards already in the pile. If a hidden draw could change the result,
+the preview shows the total up to that draw.
+
 On narrow screens, tap a score at the top or swipe across the player's
 name to see their pile. The triangle marks the current turn. A target
 marks a player with an available move. Switching players leaves your
