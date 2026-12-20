@@ -70,7 +70,17 @@ try {
     await cancel(host);
     assert.deepEqual(await hand(host), initial);
     await press(play);
+    // Watch the public play arrive without revealing the private reply.
+    await press(guest.locator('#logBtn'));
+    const filter = guest.locator('#logFilters [data-filter="trick"]');
+    await press(filter);
+    await guest.locator('.log-empty').waitFor();
     await confirm(host);
+    await guest.locator('.proceedings li', { hasText: 'Offshore Support' }).waitFor();
+    assert.equal(await filter.getAttribute('aria-pressed'), 'true');
+    assert.doesNotMatch(await guest.innerText('.proceedings'), /Algorithm Update|Day 1\./);
+    if (!touch) assert.ok(await filter.evaluate(el => document.activeElement === el));
+    await press(guest.locator('#modalClose'));
 
     const reply = guest.locator('#choice button', { hasText: /Play Algorithm Update/i });
     await reply.waitFor();
@@ -163,6 +173,26 @@ try {
       assert.deepEqual(await hand(p), cards);
       assert.equal(await p.getByRole('dialog').count(), 0);
     }
+
+    // With the log scrolled to the previous day, an incoming collection
+    // should keep the reader's place and offer a way back to the newest.
+    await guest.setViewportSize({ width, height: 375 });
+    await press(guest.locator('#recentBtn'));
+    assert.deepEqual(await guest.locator('.proceedings h3').allInnerTexts(), ['Day 2', 'Day 1']);
+    const log = guest.locator('.proceedings');
+    await log.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await guest.locator('#logLatest').waitFor();
+    const first = log.locator('[data-event="1"]');
+    const previous = await first.evaluate(el => el.getBoundingClientRect().top);
+    await press(host.locator('#controls .primary'));
+    await confirm(host);
+    await log.locator('li', { hasText: 'Host deposes Tony Robbins' }).waitFor();
+    assert.ok(Math.abs(previous - await first.evaluate(el => el.getBoundingClientRect().top)) <= 1);
+    await press(guest.locator('#logLatest'));
+    assert.equal(await log.evaluate(el => el.scrollTop), 0);
+    assert.match(await log.locator('.log-points').first().innerText(), /\+1/);
+    await press(guest.locator('#modalClose'));
+    await guest.setViewportSize({ width, height: 844 });
 
     // A temporary stream outage must keep the seat. Let the real room
     // snapshot and the subsequent stream succeed on the same server.

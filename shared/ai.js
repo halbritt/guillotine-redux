@@ -5,7 +5,7 @@
 import {
   nobleOf, actionOf, nobleValue, scorePlayer,
   IllegalMove, buildDecks, viewFor, lineAfterSpy, checkPlay, playAction, endActionPhase, doCollect, resolveChoice,
-} from './engine.js?v=20261220d';
+} from './engine.js?v=20261220e';
 
 function estimatePosition(view) {
   const ids = cards => cards.map(c => c.uid);

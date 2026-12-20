@@ -1,15 +1,16 @@
-import { createTutorial } from '/shared/tutorial.js?v=20261220d';
-import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220d';
-import { botStep } from '/shared/ai.js?v=20261220d';
-import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220d';
+import { createTutorial } from '/shared/tutorial.js?v=20261220e';
+import { createGame, viewFor, previewCollection, scorePublicPile, playAction, endActionPhase, doCollect, resolveChoice } from '/shared/engine.js?v=20261220e';
+import { botStep } from '/shared/ai.js?v=20261220e';
+import { CATEGORIES, NOBLE_BY_ID } from '/shared/cards.js?v=20261220e';
 
 import { portraits } from '/shared/portraits.js';
-import { createSounds, turnSounds } from './sounds.js?v=20261220d';
-import { createTooltips } from './tooltips.js?v=20261220d';
-import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220d';
-import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220d';
-import { openGuide } from './guide.js?v=20261220d';
-import { setupGallery } from './gallery.js?v=20261220d';
+import { createSounds, turnSounds } from './sounds.js?v=20261220e';
+import { createTooltips } from './tooltips.js?v=20261220e';
+import { chain, esc, glyph, icon, signed, symbols, NEED_PLAYER, trickType } from './ui.js?v=20261220e';
+import { daySummary, finalScores, scoreDetails } from './scores.js?v=20261220e';
+import { openGuide } from './guide.js?v=20261220e';
+import { eventText, logPanel, renderLog } from './log.js?v=20261220e';
+import { setupGallery } from './gallery.js?v=20261220e';
 
 const $ = (s) => document.querySelector(s);
 function preference(key) {
@@ -126,7 +127,8 @@ function makeSoloDriver(name, botCount, { lesson = false, seats = [] } = {}) {
         // The next seat sees a cover instead of a rendered frame. Sound the
         // public move once, without looking at either private hand.
         if (view) sounds.play(...turnSounds(view, viewFor(state, null)));
-        coverFor(state.players[who].name, state.log.slice(-3), () => { revealed = who; d.emit(); });
+        const events = state.log.slice(-3).map((_, i, rows) => eventText(state, i - rows.length));
+        coverFor(state.players[who].name, events, () => { revealed = who; d.emit(); });
       } else {
         if (seats.length && (revealed !== who || state.phase === 'gameover')) revealed = null;
         $('#handoff').hidden = true;
@@ -298,9 +300,10 @@ function onView(v, baseline = false) {
   else if (previous.phase === 'action') actionNote = events[0] || '';
   render();
   if (events.length) {
-    const news = events.slice(-6);
+    const recent = events.slice(-6);
+    const news = recent.map((_, i) => eventText(v, i - recent.length));
     const hint = $('#hint').textContent;
-    if (!news.includes(hint)) news.push(hint);
+    if (!recent.includes(hint)) news.push(hint);
     announce(news.join(' '));
   }
   const day = v.dayResults?.at(-1);
@@ -312,6 +315,8 @@ function onView(v, baseline = false) {
     renderScore(Number($('#scoreContents').dataset.player));
   } else if ($('#figureIndex')) {
     renderLineIndex();
+  } else if ($('.proceedings')) {
+    renderLog(v);
   }
 }
 
@@ -707,7 +712,8 @@ function render() {
   renderHints(v);
 
   // Prefer the last play or collection to the routine end-of-turn draw.
-  const recent = v.log.findLast(m => !m.endsWith(' draws an Action card.')) || v.log.at(-1);
+  const index = v.log.findLastIndex(m => !m.endsWith(' draws an Action card.'));
+  const recent = eventText(v, index);
   $('#log').innerHTML = recent ? `<li>${esc(recent)}</li>` : '';
   renderCoach(v);
   lineEl.scrollLeft = sameLine ? oldLineScroll : lineEl.scrollWidth;
@@ -1603,7 +1609,8 @@ function cancelSelection() {
 }
 function openLog() {
   if (!view) return;
-  openModal(`<ol class="proceedings" reversed>${[...view.log].reverse().map(text => `<li>${esc(text)}</li>`).join('')}</ol>`, 'Proceedings log');
+  openModal(logPanel, 'Proceedings log', 'log');
+  renderLog(view, 'all');
 }
 $('#logBtn').onclick = openLog;
 $('#recentBtn').onclick = openLog;

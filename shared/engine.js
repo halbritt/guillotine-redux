@@ -3,7 +3,7 @@
 // Line convention: line[0] is the FRONT (next to be deposed).
 // Rules baseline + Redux rulings: direction-ux.md §1/§9, direction-art.md.
 
-import { NOBLES, ACTIONS, NOBLE_BY_ID, ACTION_BY_ID } from './cards.js?v=20261220d';
+import { NOBLES, ACTIONS, NOBLE_BY_ID, ACTION_BY_ID } from './cards.js?v=20261220e';
 
 export class IllegalMove extends Error {}
 
@@ -52,7 +52,7 @@ export function createGame({ players, seed = 1 }) {
       id: p.id, name: p.name, type: p.type || 'human',
       hand: [], pile: [], faceups: [], skipAction: false, lastCollected: null,
     })),
-    log: [],
+    log: [], logNotes: [],
   };
   const decks = buildDecks(state);
   state.nobleDeck = decks.nobles;
@@ -63,14 +63,26 @@ export function createGame({ players, seed = 1 }) {
   state.line = state.nobleDeck.splice(0, 12);
   state.current = Math.floor(rand(state) * state.players.length); // A3: random Day 1 opener
   for (const uid of [...state.line]) enteredLine(state, uid);
-  log(state, `Day 1. Twelve figures join the line. ${state.players[state.current].name} begins.`);
+  log(state, `Day 1. Twelve figures join the line. ${state.players[state.current].name} begins.`, { opening: true });
   startTurnChecks(state);
   return state;
 }
 
-function log(state, msg) {
+// Keep the text log usable on its own. Its recent entries also carry
+// public annotations for the table. Never attach a move payload, a hand,
+// the contents of a draw or the options from a private decision.
+const RECENT = 80;
+function log(state, msg, details = {}) {
   state.log.push(msg);
   if (state.log.length > 300) state.log.splice(0, state.log.length - 300);
+  const notes = state.logNotes;
+  if (notes) {
+    const note = { id: (notes.at(-1)?.id ?? 0) + 1, day: state.day, ...details };
+    notes.push(note);
+    if (notes.length > RECENT) notes.shift();
+    return note;
+  }
+  return details; // Bot simulations only need the text.
 }
 function bump(state) { state.version += 1; }
 
@@ -83,7 +95,7 @@ export function drawAction(state, player, announce = true) {
   }
   const uid = state.actionDeck.pop();
   player.hand.push(uid);
-  if (announce) log(state, `${player.name} draws an Action card.`);
+  if (announce) log(state, `${player.name} draws an Action card.`, { draw: true });
   return uid;
 }
 
@@ -203,14 +215,14 @@ function collectInto(state, idx, uid) {
   // Even a snapshot mid-decision must leave the chooser's score unchanged.
   if (d.effect === 'clown') {
     state.pendingChoice = { type: 'clown', player: idx, uid };
-    log(state, `${p.name} deposes ${d.name} and must pass it to a rival.`);
+    log(state, `${p.name} deposes ${d.name} and must pass it to a rival.`, { figure: d.id });
     return;
   }
   const previous = scorePile(p).total;
   p.pile.push(uid);
   p.lastCollected = uid;
   const gain = scorePile(p).total - previous;
-  log(state, `${p.name} deposes ${d.name} (${gain > 0 ? '+' : ''}${gain} pts).`);
+  log(state, `${p.name} deposes ${d.name} (${gain > 0 ? '+' : ''}${gain} pts).`, { figure: d.id, gain });
   if (d.color === 'purple' && hasFaceup(p, ['foreign'])) {
     if (drawAction(state, p, false)) log(state, `${p.name} draws a card (Offshore Support).`);
   }
@@ -292,7 +304,7 @@ function finishTurn(state, idx) {
     const n = Math.min(12, state.nobleDeck.length);
     state.line = state.nobleDeck.splice(0, n);
     for (const uid of [...state.line]) enteredLine(state, uid);
-    log(state, `Day ${state.day}. ${n} fresh figures join the line. ${state.players[state.current].name} begins.`);
+    log(state, `Day ${state.day}. ${n} fresh figures join the line. ${state.players[state.current].name} begins.`, { opening: true });
   }
   state.phase = 'action';
   state.actionsLeft = 1;
@@ -414,9 +426,10 @@ export function resolveChoice(state, idx, payload = {}) {
       if (interruptSeat(state) !== idx) throw new IllegalMove('The line cannot be shuffled now.');
       const at = me.hand.findIndex(uid => actionDef(uid).id === 'algorithm');
       state.actionDiscard.push(me.hand.splice(at, 1)[0]);
-      log(state, `${me.name} plays Algorithm Update out of turn.`);
+      const note = log(state, `${me.name} plays Algorithm Update out of turn.`, { trick: 'algorithm', outcomeLoggedSeparately: true });
       spyJump(state);
       state.line = shuffle(state, state.line);
+      describeFigure(note, state.line[0], 'is now at the front');
       log(state, `${nobleDef(state.line[0]).name} is now at the front.`);
     }
     // A pass is private. It must not reveal a card through the public log.
@@ -430,7 +443,8 @@ export function resolveChoice(state, idx, payload = {}) {
     const before = scorePile(rival).total;
     rival.pile.push(c.uid);
     const change = scorePile(rival).total - before;
-    log(state, `${me.name} hands The Laid-Off Mascot to ${rival.name} (${change > 0 ? '+' : ''}${change} pts). Nobody laughs.`);
+    log(state, `${me.name} hands The Laid-Off Mascot to ${rival.name} (${change > 0 ? '+' : ''}${change} pts). Nobody laughs.`,
+      { figure: 'clown', gain: change });
     state.pendingChoice = null;
   } else if (c.type === 'discardAction') {
     const at = me.hand.indexOf(payload.card);
@@ -596,13 +610,19 @@ export function checkPlay(state, idx, cardUid, payload = {}) {
   return def;
 }
 
+function describeFigure(note, uid, action) {
+  const figure = nobleDef(uid);
+  note.subject = figure.id;
+  note.outcome = `${figure.name} ${action}.`;
+}
+
 export function playAction(state, idx, cardUid, payload = {}) {
   const def = checkPlay(state, idx, cardUid, payload);
   const me = state.players[idx];
   me.hand.splice(me.hand.indexOf(cardUid), 1);
   state.actionsLeft -= 1;
   if (def.extraAction) state.actionsLeft += 1;
-  log(state, `${me.name} plays ${def.name}.`);
+  const note = log(state, `${me.name} plays ${def.name}.`, { trick: def.id });
   spyJump(state);
   state.pendingResume = { kind: 'afterAction', idx };
   const move = (uid, delta) => {
@@ -611,6 +631,7 @@ export function playAction(state, idx, cardUid, payload = {}) {
     const to = Math.max(0, Math.min(state.line.length - 1, at + delta));
     state.line.splice(at, 1);
     state.line.splice(to, 0, uid);
+    describeFigure(note, uid, `moves from #${at + 1} to ${to === 0 ? 'the front' : '#' + (to + 1)}`);
   };
   switch (def.kind) {
     case 'moveF': move(payload.noble, -(def.mode === 'exact' ? def.dist : payload.dist)); break;
@@ -618,12 +639,15 @@ export function playAction(state, idx, cardUid, payload = {}) {
     case 'toFront': {
       const at = state.line.indexOf(payload.noble);
       if (at > 0) { state.line.splice(at, 1); state.line.unshift(payload.noble); }
+      describeFigure(note, payload.noble, at ? 'moves to the front' : 'stays at the front');
       break;
     }
     case 'collectExtra': state.extraCollects += 1; break;
     case 'afterYou': {
       const t = payload.player;
       const uid = state.line.shift();
+      note.outcomeLoggedSeparately = true;
+      describeFigure(note, uid, `goes to ${state.players[t].name}`);
       log(state, `${nobleDef(uid).name} is handed to ${state.players[t].name}.`);
       collectInto(state, t, uid);
       break;
@@ -631,21 +655,27 @@ export function playAction(state, idx, cardUid, payload = {}) {
     case 'discardNoble': {
       const at = state.line.indexOf(payload.noble);
       state.nobleDiscard.push(state.line.splice(at, 1)[0]);
+      describeFigure(note, payload.noble, 'leaves the line');
       break;
     }
     case 'replaceNoble': {
       const at = state.line.indexOf(payload.noble);
       state.nobleDiscard.push(payload.noble);
       state.line[at] = state.nobleDeck.shift();
+      describeFigure(note, state.line[at], `replaces ${nobleDef(payload.noble).name}`);
       enteredLine(state, state.line[at]);
       break;
     }
     case 'rearrange4': {
       const n = payload.order.length;
       state.line.splice(0, n, ...payload.order);
+      note.outcome = `First ${n} from the front · ${payload.order.map(uid => nobleDef(uid).name).join(', ')}.`;
       break;
     }
-    case 'frontToBack': state.line.push(state.line.shift()); break;
+    case 'frontToBack':
+      describeFigure(note, state.line[0], 'moves to the back');
+      state.line.push(state.line.shift());
+      break;
     case 'shuffleFirst5': {
       const n = Math.min(5, state.line.length);
       state.line.splice(0, n, ...shuffle(state, state.line.slice(0, n)));
@@ -670,6 +700,7 @@ export function playAction(state, idx, cardUid, payload = {}) {
     case 'addNobles': {
       const added = state.nobleDeck.splice(0, Math.min(def.n, state.nobleDeck.length));
       state.line.push(...added);
+      note.outcome = `New at the back · ${added.map(uid => nobleDef(uid).name).join(', ')}.`;
       for (const uid of added) enteredLine(state, uid);
       break;
     }
@@ -699,13 +730,16 @@ export function playAction(state, idx, cardUid, payload = {}) {
       break;
     case 'tough': case 'callous':
       state.players[payload.player].faceups.push(cardUid);
+      note.outcome = `Face up for ${state.players[payload.player].name}.`;
       break;
     case 'rush':
       state.players[payload.player].skipAction = true;
+      note.outcome = `${state.players[payload.player].name} must skip their next Action.`;
       state.actionDiscard.push(cardUid);
       break;
     case 'twist': {
       const tp = state.players[payload.player];
+      note.outcome = `${tp.name} loses ${actionDef(payload.card).name}.`;
       tp.faceups.splice(tp.faceups.indexOf(payload.card), 1);
       state.actionDiscard.push(payload.card, cardUid);
       break;
@@ -736,6 +770,7 @@ export function playAction(state, idx, cardUid, payload = {}) {
       tp.pile = tp.pile.filter((u) => u !== payload.theirs);
       me.pile.push(payload.theirs);
       tp.pile.push(payload.mine);
+      note.outcome = `${me.name} takes ${nobleDef(payload.theirs).name}. ${tp.name} takes ${nobleDef(payload.mine).name}.`;
       state.actionDiscard.push(cardUid);
       break;
     }
@@ -755,6 +790,7 @@ export function playAction(state, idx, cardUid, payload = {}) {
     case 'swapHands': {
       const tp = state.players[payload.player];
       [me.hand, tp.hand] = [tp.hand, me.hand];
+      note.outcome = `${me.name} and ${tp.name} trade hands.`;
       state.actionDiscard.push(cardUid);
       break;
     }
@@ -765,6 +801,9 @@ export function playAction(state, idx, cardUid, payload = {}) {
     default:
       state.actionDiscard.push(cardUid);
       break;
+  }
+  if (['shuffleLine', 'shuffleFirst5', 'reverseLine', 'redealLine', 'escape'].includes(def.kind) && state.line.length) {
+    describeFigure(note, state.line[0], 'is now at the front');
   }
   // Non-persistent, non-choice cards land in the discard unless handled above.
   const persistentKinds = ['support', 'flat', 'indifferent', 'foreign', 'tough', 'callous'];
@@ -819,7 +858,8 @@ export function viewFor(state, meIdx = null) {
     actionLine: lineAfterSpy(state.line).map(uid => byUid.get(uid)),
     winners: state.winners, resultText: state.resultText,
     dayResults: structuredClone(state.dayResults),
-    log: state.log.slice(-80),
+    log: state.log.slice(-RECENT),
+    logNotes: state.logNotes?.map(note => ({ ...note })),
     players: state.players.map((p, i) => ({
       name: p.name, type: p.type, isYou: i === meIdx,
       skipAction: p.skipAction,

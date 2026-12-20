@@ -1,6 +1,6 @@
 // The lesson changes only the opening deal. Every move, including Citizen
 // Bot's two passes, goes through the normal engine and can be played back.
-import { createGame } from './engine.js?v=20261220d';
+import { createGame } from './engine.js?v=20261220e';
 
 export function createTutorial(name = 'You') {
   const state = createGame({
@@ -23,5 +23,6 @@ export function createTutorial(name = 'You') {
   bot.hand = state.actionDeck.splice(-5);
   state.current = 0;
   state.log = ['Practice day. Six figures instead of the usual twelve. You go first.'];
+  state.logNotes = [{ id: 1, day: 1 }];
   return state;
 }

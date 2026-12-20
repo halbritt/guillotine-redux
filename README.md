@@ -61,6 +61,11 @@ discarded tricks. Tap a score to see which figures, sets and face-up
 tricks count toward it. The arrows switch between players. From Day 2,
 the score sheet also shows how many points each day added or cost you.
 
+Open **Log** to catch up on the last 80 public events, newest first.
+Filter by **Tricks** to see how the line changed or **Collections** to
+check the points awarded at the time. The log updates while you read
+in an online room. **Back to latest** returns to the newest event.
+
 At the end of the game, select any player's name to see their breakdown.
 In solo and pass-and-play games, **Play again** deals fresh cards to the
 same players. **Main menu** lets you change players or switch modes.
